@@ -53,6 +53,8 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
       DROPBOX_APP_KEY: ${{ vars.DROPBOX_APP_KEY }}
+      GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
     steps:
       - uses: actions/checkout@v7
 
@@ -73,7 +75,7 @@ jobs:
 
       - name: Configure
         shell: bash
-        run: cmake --preset windows-ninja -DPB_VERSION="$VERSION" -DPB_DROPBOX_APP_KEY="$DROPBOX_APP_KEY"
+        run: cmake --preset windows-ninja -DPB_VERSION="$VERSION" -DPB_DROPBOX_APP_KEY="$DROPBOX_APP_KEY" -DPB_GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID" -DPB_GOOGLE_CLIENT_SECRET="$GOOGLE_CLIENT_SECRET"
 
       - name: Build
         run: cmake --build --preset windows-ninja --parallel
@@ -97,6 +99,8 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
       DROPBOX_APP_KEY: ${{ vars.DROPBOX_APP_KEY }}
+      GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
     steps:
       - uses: actions/checkout@v7
 
@@ -112,7 +116,7 @@ jobs:
           cache-key: linux
 
       - name: Configure
-        run: cmake --preset linux -DPB_VERSION="$VERSION" -DPB_DROPBOX_APP_KEY="$DROPBOX_APP_KEY"
+        run: cmake --preset linux -DPB_VERSION="$VERSION" -DPB_DROPBOX_APP_KEY="$DROPBOX_APP_KEY" -DPB_GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID" -DPB_GOOGLE_CLIENT_SECRET="$GOOGLE_CLIENT_SECRET"
 
       - name: Build
         run: cmake --build --preset linux --parallel

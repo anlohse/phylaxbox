@@ -12,11 +12,11 @@ Progress and what is left: [ROADMAP.md](ROADMAP.md).
 | `core/crypto/`        | libsodium wrappers: Argon2id, XChaCha20-Poly1305, secure memory | implemented |
 | `core/vault/`         | Container v1 ([format](docs/vault-format/README.md)): password + recovery key slots, anti-rollback revision, compression | implemented |
 | `core/storage/`       | Local vault file (create, unlock, recovery, verified saves, versioned backups and restore), atomic file I/O, local configuration | implemented |
-| `core/sync/`          | Cloud storage over an abstract HTTP transport: Dropbox (PKCE OAuth, revision-checked uploads); three-way merge; sync engine (rollback checks, key slot changes) | Dropbox implemented; Google Drive pending |
+| `core/sync/`          | Cloud storage over an abstract HTTP transport: Dropbox (PKCE OAuth, revision-checked uploads), Google Drive (PKCE OAuth, `drive.file`, revision verification); three-way merge; sync engine (rollback checks, key slot changes) | implemented |
 | `core/models/`        | Vault content schema 1 (entries, tombstones, sync conflicts), shared types, errors | implemented |
 | `core/web/`           | Site matching for the browser: URL parsing, punycode, registrable domains from the Public Suffix List, look-alike domain heuristics | implemented |
 | `ipc/`                | Local channel between the native host and the app: named pipe / Unix socket, current user only | implemented |
-| `desktop/src/`        | Desktop app: webview UI, async JS bridge to the vault, native clipboard and file dialogs, OS session lock watcher, browser service (pairing, authentication, extension requests), sync service (Dropbox connection, scheduling), OS credential store, TLS transport, OAuth loopback listener | vault + credential management, settings, backups, browser integration, Dropbox sync |
+| `desktop/src/`        | Desktop app: webview UI, async JS bridge to the vault, native clipboard and file dialogs, OS session lock watcher, browser service (pairing, authentication, extension requests), sync service (Dropbox / Google Drive connection, scheduling), OS credential store, TLS transport, OAuth loopback listener | vault + credential management, settings, backups, browser integration, cloud sync |
 | `desktop/frontend/`   | `app.html` (embedded in the binary, with a hash-based CSP): create/unlock/recover, vault location, credential list, search, details, editor, password and passphrase generator, settings, backups, connected browsers, pairing dialog, auto-lock; Portuguese (Brazil) and English | implemented |
 | `native-host/`        | Browser Native Messaging host (spec §9): validates and relays messages to the app; browser manifests | implemented |
 | `browser-extension/`  | Manifest V3 extension for Chrome/Edge and Firefox: pairing, unlock, logins for the current site, search, fill, save and update logins (optional automatic detection), look-alike site warnings, generator, Ctrl+Shift+L; Portuguese (Brazil) and English ([protocol](docs/browser-integration/protocol.md)) | implemented |
@@ -127,6 +127,22 @@ To enable it in a build:
 
 Apps start in development status (limited number of linked users); request production
 status in the Dropbox console before publishing.
+
+## Google Drive
+
+The vault goes to a visible `PhylaxBox` folder in the user's Drive, with the `drive.file` scope only
+([ADR 0005](docs/architecture/adr/0005-google-drive.md)). To enable it in a build:
+
+1. In the Google Cloud console, create a project and enable the **Google Drive API**.
+2. OAuth consent screen: add the scope `.../auth/drive.file`; while in "Testing", add the
+   accounts that may connect (their refresh tokens expire after 7 days until the app is
+   published).
+3. Credentials → OAuth client ID → **Desktop app**. No redirect URI is needed: the app
+   listens on a free loopback port.
+4. Configure: `cmake --preset windows -DPB_GOOGLE_CLIENT_ID=<id> -DPB_GOOGLE_CLIENT_SECRET=<secret>`.
+   Google requires the secret for desktop clients and does not treat it as confidential;
+   CI reads it from the `GOOGLE_CLIENT_SECRET` repository secret and the id from the
+   `GOOGLE_CLIENT_ID` variable.
 
 ## Test vectors
 

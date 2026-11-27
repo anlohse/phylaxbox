@@ -32,6 +32,10 @@ public:
 
     // Deletes the remote vault. Succeeds if it does not exist.
     virtual void remove() = 0;
+    // The connected account, to show the user ("alice@example.com").
+    virtual std::string account_name() { return {}; }
+    // Revokes this device's access to the account (on disconnect).
+    virtual void revoke() {}
 };
 
 } // namespace pb::sync

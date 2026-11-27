@@ -3,8 +3,10 @@
 #include "bridge_reply.h"
 #include "credential_store.h"
 #include "dropbox_link.h"
+#include "google_link.h"
 #include "models/pbexceptions.h"
 #include "sync/dropbox_storage.h"
+#include "sync/google_drive.h"
 
 #include <sodium.h>
 
@@ -41,13 +43,13 @@ std::string hex_digest(const std::string& text) {
 } // namespace
 
 sync_service::sync_service(vault_store& store, std::string device_id, sync::http_transport& http,
-                           std::string app_key, hooks h, int oauth_port)
-    : sync_service(store, std::move(device_id), http, std::move(app_key), std::move(h), oauth_port, timings{}) {}
+                           cloud_keys keys, hooks h, int dropbox_port)
+    : sync_service(store, std::move(device_id), http, std::move(keys), std::move(h), dropbox_port, timings{}) {}
 
 sync_service::sync_service(vault_store& store, std::string device_id, sync::http_transport& http,
-                           std::string app_key, hooks h, int oauth_port, timings t)
-    : m_store(store), m_device_id(std::move(device_id)), m_http(http), m_app_key(std::move(app_key)),
-      m_hooks(std::move(h)), m_oauth_port(oauth_port), m_timings(t), m_retry(t.first_retry),
+                           cloud_keys keys, hooks h, int dropbox_port, timings t)
+    : m_store(store), m_device_id(std::move(device_id)), m_http(http), m_keys(std::move(keys)),
+      m_hooks(std::move(h)), m_dropbox_port(dropbox_port), m_timings(t), m_retry(t.first_retry),
       m_thread([this] { loop(); }) {
     if (!m_hooks.store_secret) m_hooks.store_secret = credentials::store;
     if (!m_hooks.load_secret) m_hooks.load_secret = credentials::load;
@@ -114,23 +116,38 @@ std::string sync_service::status(const std::string&) {
     return status_json();
 }
 
-std::string sync_service::connect(const std::string&) {
-    if (m_app_key.empty()) return fail("sync_unavailable", "This build has no Dropbox app key.");
+bool sync_service::offers(const std::string& provider) const {
+    if (provider == "dropbox") return !m_keys.dropbox_app_key.empty();
+    if (provider == "google") return !m_keys.google_client_id.empty();
+    return false;
+}
+
+// [provider] (default "dropbox", the first provider).
+std::string sync_service::start_job(job j, const std::string& request) {
+    std::string provider = "dropbox";
+    try {
+        const json args = json::parse(request);
+        if (args.is_array() && !args.empty() && args[0].is_string()) {
+            const auto& v = args[0].get_ref<const secure_string&>();
+            provider.assign(v.data(), v.size());
+        }
+    } catch (...) {
+        return fail("bad_request", "Invalid request.");
+    }
+    if (!offers(provider)) return fail("sync_unavailable", "This build does not offer that cloud provider.");
     std::lock_guard<std::mutex> lock(m_mutex);
     if (m_job != job::none || m_phase == "connecting") return fail("busy", "Already connecting.");
-    m_job = job::connect;
+    m_job = j;
+    m_job_provider = provider;
     m_cv.notify_all();
     return ok();
 }
 
-std::string sync_service::open_from_cloud(const std::string&) {
-    if (m_app_key.empty()) return fail("sync_unavailable", "This build has no Dropbox app key.");
+std::string sync_service::connect(const std::string& request) { return start_job(job::connect, request); }
+
+std::string sync_service::open_from_cloud(const std::string& request) {
     if (m_store.exists()) return fail("vault_exists", "A vault already exists at this location.");
-    std::lock_guard<std::mutex> lock(m_mutex);
-    if (m_job != job::none || m_phase == "connecting") return fail("busy", "Already connecting.");
-    m_job = job::open_from_cloud;
-    m_cv.notify_all();
-    return ok();
+    return start_job(job::open_from_cloud, request);
 }
 
 std::string sync_service::disconnect(const std::string& request) {
@@ -157,7 +174,12 @@ std::string sync_service::sync_now(const std::string&) {
 }
 
 std::string sync_service::status_json() {
-    return to_reply(ok_json({{"available", !m_app_key.empty()},
+    json offered = json::array();
+    for (const char* p : {"dropbox", "google"}) {
+        if (offers(p)) offered.push_back(p);
+    }
+    return to_reply(ok_json({{"available", !offered.empty()},
+                             {"providers", std::move(offered)},
                              {"provider", to_secure(m_provider)},
                              {"account", to_secure(m_account)},
                              {"phase", to_secure(m_phase)},
@@ -187,6 +209,7 @@ void sync_service::loop() {
         job next = job::none;
         bool run_sync = false;
         bool delete_copy = false;
+        std::string provider;
         {
             std::unique_lock<std::mutex> lock(m_mutex);
             auto ready = [&] {
@@ -200,6 +223,7 @@ void sync_service::loop() {
             if (m_stopping) return;
             next = m_job;
             delete_copy = m_delete_cloud_copy;
+            provider = m_job_provider;
             m_job = job::none;
             if (next == job::none) {
                 run_sync = true;
@@ -207,8 +231,8 @@ void sync_service::loop() {
             }
         }
         try {
-            if (next == job::connect) do_connect(false);
-            else if (next == job::open_from_cloud) do_connect(true);
+            if (next == job::connect) do_connect(provider, false);
+            else if (next == job::open_from_cloud) do_connect(provider, true);
             else if (next == job::disconnect) do_disconnect(delete_copy);
             else if (run_sync) do_sync();
         } catch (...) {
@@ -221,13 +245,28 @@ void sync_service::loop() {
     }
 }
 
-std::string sync_service::token_key() {
+std::string sync_service::token_key(const std::string& provider) {
     std::string path;
     on_worker([&] {
         const auto u8 = m_store.path().u8string();
         path.assign(u8.begin(), u8.end());
     });
-    return "dropbox:" + hex_digest(path);
+    return provider + ":" + hex_digest(path);
+}
+
+std::string sync_service::link(const std::string& provider) {
+    if (provider == "google") {
+        return link_google(m_http, m_keys.google_client_id, m_keys.google_client_secret, m_hooks.open_browser);
+    }
+    return link_dropbox(m_http, m_keys.dropbox_app_key, m_hooks.open_browser, m_dropbox_port);
+}
+
+std::unique_ptr<sync::cloud_storage> sync_service::storage(const std::string& provider, const std::string& token) {
+    if (provider == "google") {
+        return std::make_unique<sync::google::drive_storage>(m_http, m_keys.google_client_id,
+                                                             m_keys.google_client_secret, token);
+    }
+    return std::make_unique<sync::dropbox_storage>(m_http, m_keys.dropbox_app_key, token);
 }
 
 std::optional<std::string> sync_service::load_token(const std::string& key) {
@@ -237,16 +276,16 @@ std::optional<std::string> sync_service::load_token(const std::string& key) {
     return std::nullopt;
 }
 
-void sync_service::do_connect(bool open_from_cloud) {
+void sync_service::do_connect(const std::string& provider, bool open_from_cloud) {
     publish([&] {
         m_phase = "connecting";
         m_error.clear();
         m_event.clear();
     });
-    const std::string key = token_key();
+    const std::string key = token_key(provider);
     std::string token;
     try {
-        token = link_dropbox(m_http, m_app_key, m_hooks.open_browser, m_oauth_port);
+        token = link(provider);
     } catch (const pbexception& e) {
         const char* code = e.errorcode() == ErrorCodes::OAUTH_TIMEOUT       ? "connect_timeout"
                            : e.errorcode() == ErrorCodes::NETWORK_ERROR     ? "offline"
@@ -258,10 +297,10 @@ void sync_service::do_connect(bool open_from_cloud) {
         return;
     }
 
-    sync::dropbox_storage cloud(m_http, m_app_key, token);
+    const auto cloud = storage(provider, token);
     std::string account;
     try {
-        account = cloud.account_name();
+        account = cloud->account_name();
     } catch (const pbexception&) {
         // Only for display.
     }
@@ -273,12 +312,12 @@ void sync_service::do_connect(bool open_from_cloud) {
     }
 
     sync::sync_state state;
-    state.provider = "dropbox";
+    state.provider = provider;
     state.account = account;
     if (open_from_cloud) {
         bool fetched = false;
         try {
-            on_worker([&] { fetched = sync::sync_engine::fetch_initial(m_store, cloud, state); });
+            on_worker([&] { fetched = sync::sync_engine::fetch_initial(m_store, *cloud, state); });
         } catch (const network_exception&) {
             publish([&] {
                 m_phase = "error";
@@ -322,12 +361,15 @@ void sync_service::do_connect(bool open_from_cloud) {
 }
 
 void sync_service::do_disconnect(bool delete_cloud_copy) {
-    const std::string key = token_key();
-    if (const auto token = load_token(key)) {
-        sync::dropbox_storage cloud(m_http, m_app_key, *token);
+    std::string provider;
+    on_worker([&] { provider = sync::sync_state::load(m_store.path()).provider; });
+    if (provider.empty()) provider = "dropbox";
+    const std::string key = token_key(provider);
+    if (const auto token = load_token(key); token && offers(provider)) {
+        const auto cloud = storage(provider, *token);
         if (delete_cloud_copy) {
             try {
-                cloud.remove();
+                cloud->remove();
             } catch (const std::exception&) {
                 publish([&] {
                     m_phase = "error";
@@ -336,11 +378,15 @@ void sync_service::do_disconnect(bool delete_cloud_copy) {
                 return;
             }
         }
+        // Google revokes the whole grant (every computer of this account) and
+        // Dropbox only this token: on Google, revoke only when every computer
+        // stops anyway (the cloud copy is deleted); otherwise just forget the
+        // token here. Access can still be removed in the Google account.
         try {
-            cloud.revoke();
+            if (provider != "google" || delete_cloud_copy) cloud->revoke();
         } catch (const std::exception&) {
             // Offline or already revoked: forget it here anyway; the user
-            // can also remove the app in the Dropbox account settings.
+            // can also remove the app in the account's security settings.
         }
     }
     m_hooks.erase_secret(key);
@@ -364,9 +410,9 @@ void sync_service::do_sync() {
         unlocked = m_store.is_unlocked();
         state = sync::sync_state::load(m_store.path());
     });
-    if (!unlocked || state.provider != "dropbox" || m_app_key.empty()) return;
+    if (!unlocked || !offers(state.provider)) return;
 
-    const auto token = load_token(token_key());
+    const auto token = load_token(token_key(state.provider));
     if (!token) {
         publish([&] {
             m_phase = "error";
@@ -380,9 +426,9 @@ void sync_service::do_sync() {
         m_event.clear();
     });
 
-    sync::dropbox_storage cloud(m_http, m_app_key, *token);
+    const auto cloud = storage(state.provider, *token);
     sync::sync_engine engine(m_store, m_device_id, [this](const std::function<void()>& job) { on_worker(job); });
-    const sync::sync_report report = engine.run(cloud);
+    const sync::sync_report report = engine.run(*cloud);
     std::string last_sync_at;
     on_worker([&] { last_sync_at = sync::sync_state::load(m_store.path()).last_sync_at; });
 

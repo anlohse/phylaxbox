@@ -27,9 +27,9 @@ public:
     void remove() override;
 
     // The connected account's e-mail (or display name), to show the user.
-    std::string account_name();
+    std::string account_name() override;
     // Revokes the refresh token and its access tokens (on disconnect, §6.3).
-    void revoke();
+    void revoke() override;
 
 private:
     // Sends an authenticated request. Refreshes the access token when it is

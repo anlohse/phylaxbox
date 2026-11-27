@@ -9,6 +9,7 @@
 namespace pb::sync {
 
 struct http_request {
+    std::string method = "POST"; // "POST" | "GET" | "PATCH" | "DELETE"
     std::string base_url; // scheme://host[:port], e.g. "https://api.dropboxapi.com"
     std::string path;     // "/2/files/upload"
     std::vector<std::pair<std::string, std::string>> headers;
@@ -36,6 +37,7 @@ public:
 
     // Returns the response for any HTTP status. Throws network_exception when
     // no response was received (DNS, TLS, connection reset, timeout).
+    // Sends `request` with its method (named post() for history: most calls are POSTs).
     virtual http_response post(const http_request& request) = 0;
 };
 

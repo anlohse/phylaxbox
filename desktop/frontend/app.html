@@ -127,7 +127,10 @@
       <p class="warn" data-i18n="create.warning"></p>
       <button type="submit" data-i18n="create.submit"></button>
     </form>
-    <p class="small" id="open-cloud-row" hidden><button type="button" class="link" id="open-cloud" data-i18n="sync.openFromCloud"></button></p>
+    <p class="small links" id="open-cloud-row" hidden>
+      <button type="button" class="link" id="open-cloud" data-i18n="sync.openFromCloud"></button>
+      <button type="button" class="link" id="open-cloud-google" data-i18n="sync.openFromGoogle"></button>
+    </p>
   </section>
 
   <section id="view-recovery-key" hidden>
@@ -356,6 +359,7 @@
       <p id="sync-text"></p>
       <div class="actions">
         <button type="button" id="sync-connect" data-i18n="sync.connect"></button>
+        <button type="button" id="sync-connect-google" data-i18n="sync.connectGoogle"></button>
         <button type="button" class="secondary" id="sync-now" data-i18n="sync.now"></button>
         <button type="button" class="secondary" id="sync-disconnect" data-i18n="sync.disconnect"></button>
       </div>
@@ -469,31 +473,33 @@
       'settings.recoveryRemoved': 'Chave de recuperação removida.', 'settings.removeRecoveryConfirm': 'Remover a chave de recuperação? Sem ela, esquecer a senha mestra significa perder o cofre.',
       'settings.backups': 'Backups', 'settings.backupsHint': 'Versões anteriores do cofre, guardadas criptografadas na pasta "backups" ao lado dele.',
       'settings.sync': 'Sincronização',
-      'sync.hint': 'Mantém este cofre igual em todos os seus computadores, por meio de uma cópia criptografada na sua conta do Dropbox (só a pasta do app). A senha mestra nunca sai deste computador.',
-      'sync.unavailable': 'A sincronização com o Dropbox não está disponível nesta versão do PhylaxBox.',
+      'sync.hint': 'Mantém este cofre igual em todos os seus computadores, por meio de uma cópia criptografada na sua conta do Dropbox ou do Google Drive (só a pasta do PhylaxBox). A senha mestra nunca sai deste computador.',
+      'sync.unavailable': 'A sincronização não está disponível nesta versão do PhylaxBox.',
       'sync.notConnected': 'Este cofre não está sincronizado.',
       'sync.connect': 'Conectar ao Dropbox', 'sync.now': 'Sincronizar agora', 'sync.disconnect': 'Desconectar',
       'sync.connecting': 'Autorize o PhylaxBox no navegador que acabou de abrir…',
-      'sync.connected': 'Sincronizado com o Dropbox ({account}).', 'sync.last': 'Última sincronização: {when}.',
+      'sync.connected': 'Sincronizado com o {cloud} ({account}).', 'sync.last': 'Última sincronização: {when}.',
       'sync.notPersisted': 'Não há cofre de credenciais do sistema: será preciso conectar de novo ao reabrir o app.',
-      'sync.confirmDisconnect': 'Desconectar do Dropbox? A cópia na nuvem continua lá; os outros computadores não são afetados.',
-      'sync.confirmDelete': 'Apagar também a cópia criptografada do Dropbox? Os outros computadores deixam de sincronizar. (Cancelar mantém a cópia.)',
-      'sync.err.delete_failed': 'Não foi possível apagar a cópia no Dropbox; nada foi desconectado.',
+      'sync.confirmDisconnect': 'Desconectar do {cloud}? A cópia na nuvem continua lá; os outros computadores não são afetados.',
+      'sync.confirmDelete': 'Apagar também a cópia criptografada do {cloud}? Os outros computadores deixam de sincronizar. (Cancelar mantém a cópia.)',
+      'sync.err.delete_failed': 'Não foi possível apagar a cópia no {cloud}; nada foi desconectado.',
+      'sync.googleAccessNote': 'O acesso do PhylaxBox à sua conta Google continua autorizado para os outros computadores; para removê-lo de todos, apague também a cópia ou use as configurações de segurança da conta Google.',
+      'sync.connectGoogle': 'Conectar ao Google Drive', 'sync.openFromGoogle': 'Já tenho um cofre no Google Drive',
       'sync.openFromCloud': 'Já tenho um cofre no Dropbox',
-      'sync.fetched': 'Cofre baixado do Dropbox. Digite a sua senha mestra.',
+      'sync.fetched': 'Cofre baixado da nuvem. Digite a sua senha mestra.',
       'sync.state.idle': '☁ Sincronizado', 'sync.state.syncing': '☁ Sincronizando…', 'sync.state.connecting': '☁ Conectando…',
       'sync.state.offline': '☁ Sem conexão', 'sync.state.error': '⚠ Sincronização',
       'sync.event.downloaded': 'Alterações de outro computador foram trazidas.',
       'sync.event.merged': 'Alterações deste e de outro computador foram combinadas.',
       'sync.event.password': 'A senha mestra foi trocada em outro computador: use a nova senha da próxima vez.',
       'sync.event.conflicts': 'Alguns itens foram alterados nos dois computadores: confira os marcados com ⚠.',
-      'sync.err.offline': 'Sem conexão com o Dropbox. A sincronização continua quando a conexão voltar.',
-      'sync.err.not_linked': 'O acesso ao Dropbox foi revogado. Conecte de novo.',
-      'sync.err.rollback': 'A cópia no Dropbox é mais antiga do que a última sincronizada (alguém a restaurou?). Nada foi alterado. Confira o Dropbox.',
-      'sync.err.foreign': 'O arquivo no Dropbox é de outro cofre ou está danificado. Nada foi alterado.',
-      'sync.err.no_cloud_vault': 'Não há cofre no Dropbox desta conta.',
+      'sync.err.offline': 'Sem conexão com o {cloud}. A sincronização continua quando a conexão voltar.',
+      'sync.err.not_linked': 'O acesso ao {cloud} foi revogado ou expirou. Conecte de novo.',
+      'sync.err.rollback': 'A cópia no {cloud} é mais antiga do que a última sincronizada (alguém a restaurou?). Nada foi alterado. Confira a nuvem.',
+      'sync.err.foreign': 'O arquivo no {cloud} é de outro cofre ou está danificado. Nada foi alterado.',
+      'sync.err.no_cloud_vault': 'Não há cofre do PhylaxBox nessa conta.',
       'sync.err.connect_timeout': 'A autorização no navegador não foi concluída a tempo.',
-      'sync.err.connect_failed': 'Não foi possível conectar ao Dropbox.',
+      'sync.err.connect_failed': 'Não foi possível conectar.',
       'sync.err.failed': 'A sincronização falhou; ela será tentada de novo.',
       'conflict.text': 'O campo “{field}” também foi alterado em outro computador para:',
       'conflict.keep': 'Manter o atual', 'conflict.use': 'Usar este', 'conflict.resolved': 'Conflito resolvido.',
@@ -596,31 +602,33 @@
       'settings.recoveryRemoved': 'Recovery key removed.', 'settings.removeRecoveryConfirm': 'Remove the recovery key? Without it, forgetting the master password means losing the vault.',
       'settings.backups': 'Backups', 'settings.backupsHint': 'Earlier versions of the vault, kept encrypted in the "backups" folder next to it.',
       'settings.sync': 'Synchronization',
-      'sync.hint': 'Keeps this vault the same on all your computers through an encrypted copy in your Dropbox account (the app folder only). The master password never leaves this computer.',
-      'sync.unavailable': 'Dropbox synchronization is not available in this version of PhylaxBox.',
+      'sync.hint': 'Keeps this vault the same on all your computers through an encrypted copy in your Dropbox or Google Drive account (the PhylaxBox folder only). The master password never leaves this computer.',
+      'sync.unavailable': 'Synchronization is not available in this version of PhylaxBox.',
       'sync.notConnected': 'This vault is not synchronized.',
       'sync.connect': 'Connect to Dropbox', 'sync.now': 'Synchronize now', 'sync.disconnect': 'Disconnect',
       'sync.connecting': 'Authorize PhylaxBox in the browser that just opened…',
-      'sync.connected': 'Synchronized with Dropbox ({account}).', 'sync.last': 'Last synchronization: {when}.',
+      'sync.connected': 'Synchronized with {cloud} ({account}).', 'sync.last': 'Last synchronization: {when}.',
       'sync.notPersisted': 'There is no system credential store: you will need to connect again after reopening the app.',
-      'sync.confirmDisconnect': 'Disconnect from Dropbox? The cloud copy stays there; other computers are not affected.',
-      'sync.confirmDelete': 'Also delete the encrypted copy from Dropbox? Other computers stop synchronizing. (Cancel keeps the copy.)',
-      'sync.err.delete_failed': 'Could not delete the Dropbox copy; nothing was disconnected.',
+      'sync.confirmDisconnect': 'Disconnect from {cloud}? The cloud copy stays there; other computers are not affected.',
+      'sync.confirmDelete': 'Also delete the encrypted copy from {cloud}? Other computers stop synchronizing. (Cancel keeps the copy.)',
+      'sync.err.delete_failed': 'Could not delete the {cloud} copy; nothing was disconnected.',
+      'sync.googleAccessNote': 'PhylaxBox stays authorized in your Google account for your other computers; to remove it everywhere, also delete the copy or use your Google account security settings.',
+      'sync.connectGoogle': 'Connect to Google Drive', 'sync.openFromGoogle': 'I already have a vault in Google Drive',
       'sync.openFromCloud': 'I already have a vault in Dropbox',
-      'sync.fetched': 'Vault downloaded from Dropbox. Enter your master password.',
+      'sync.fetched': 'Vault downloaded from the cloud. Enter your master password.',
       'sync.state.idle': '☁ Synchronized', 'sync.state.syncing': '☁ Synchronizing…', 'sync.state.connecting': '☁ Connecting…',
       'sync.state.offline': '☁ Offline', 'sync.state.error': '⚠ Synchronization',
       'sync.event.downloaded': 'Changes from another computer were brought in.',
       'sync.event.merged': 'Changes from this and another computer were combined.',
       'sync.event.password': 'The master password was changed on another computer: use the new one next time.',
       'sync.event.conflicts': 'Some items were changed on both computers: check the ones marked ⚠.',
-      'sync.err.offline': 'No connection to Dropbox. Synchronization resumes when it is back.',
-      'sync.err.not_linked': 'Access to Dropbox was revoked. Connect again.',
-      'sync.err.rollback': 'The Dropbox copy is older than the last synchronized one (was it restored?). Nothing was changed. Check Dropbox.',
-      'sync.err.foreign': 'The file in Dropbox belongs to another vault or is damaged. Nothing was changed.',
-      'sync.err.no_cloud_vault': 'There is no vault in this Dropbox account.',
+      'sync.err.offline': 'No connection to {cloud}. Synchronization resumes when it is back.',
+      'sync.err.not_linked': 'Access to {cloud} was revoked or expired. Connect again.',
+      'sync.err.rollback': 'The {cloud} copy is older than the last synchronized one (was it restored?). Nothing was changed. Check the cloud.',
+      'sync.err.foreign': 'The file in {cloud} belongs to another vault or is damaged. Nothing was changed.',
+      'sync.err.no_cloud_vault': 'There is no PhylaxBox vault in that account.',
       'sync.err.connect_timeout': 'The authorization in the browser was not completed in time.',
-      'sync.err.connect_failed': 'Could not connect to Dropbox.',
+      'sync.err.connect_failed': 'Could not connect.',
       'sync.err.failed': 'Synchronization failed; it will be tried again.',
       'conflict.text': 'The field “{field}” was also changed on another computer to:',
       'conflict.keep': 'Keep the current one', 'conflict.use': 'Use this one', 'conflict.resolved': 'Conflict resolved.',
@@ -1427,11 +1435,19 @@
   let sync = { available: false, provider: '', phase: 'idle' };
   let lastSyncSeq = -1;
 
+  const CLOUD_NAMES = { dropbox: 'Dropbox', google: 'Google Drive' };
+  const cloudName = () => CLOUD_NAMES[sync.provider] || CLOUD_NAMES[sync.connecting] || 'Dropbox';
+
   function renderSync() {
-    const connected = sync.provider === 'dropbox';
+    const connected = !!sync.provider;
+    const offered = sync.providers || [];
     $('open-cloud-row').hidden = !sync.available;
+    $('open-cloud').hidden = !offered.includes('dropbox');
+    $('open-cloud-google').hidden = !offered.includes('google');
     $('sync-card').hidden = false;
-    $('sync-connect').hidden = !sync.available || connected || sync.phase === 'connecting';
+    const busy = connected || sync.phase === 'connecting';
+    $('sync-connect').hidden = busy || !offered.includes('dropbox');
+    $('sync-connect-google').hidden = busy || !offered.includes('google');
     $('sync-now').hidden = !connected;
     $('sync-disconnect').hidden = !connected;
     let text;
@@ -1439,11 +1455,11 @@
     else if (sync.phase === 'connecting') text = t('sync.connecting');
     else if (!connected) text = t('sync.notConnected');
     else {
-      text = t('sync.connected', { account: sync.account || 'Dropbox' });
+      text = t('sync.connected', { cloud: cloudName(), account: sync.account || cloudName() });
       if (sync.lastSyncAt) text += ' ' + t('sync.last', { when: formatDate(sync.lastSyncAt) });
       if (!sync.persisted) text += ' ' + t('sync.notPersisted');
     }
-    if (sync.error) text += ' ' + t('sync.err.' + sync.error);
+    if (sync.error) text += ' ' + t('sync.err.' + sync.error, { cloud: cloudName() });
     if (sync.error && sync.detail) text += ' (' + sync.detail + ')';
     $('sync-text').textContent = text;
     $('sync-text').className = sync.error ? 'error' : '';
@@ -1451,7 +1467,7 @@
     indicator.hidden = !connected && sync.phase !== 'connecting';
     indicator.textContent = t('sync.state.' + sync.phase);
     indicator.className = 'link' + (sync.phase === 'error' ? ' error' : '');
-    indicator.title = sync.error ? t('sync.err.' + sync.error) : (sync.lastSyncAt ? t('sync.last', { when: formatDate(sync.lastSyncAt) }) : '');
+    indicator.title = sync.error ? t('sync.err.' + sync.error, { cloud: cloudName() }) : (sync.lastSyncAt ? t('sync.last', { when: formatDate(sync.lastSyncAt) }) : '');
   }
 
   async function refreshSync() {
@@ -1463,7 +1479,7 @@
   window.pbOnSyncStatus = async (status) => {
     if (status.seq <= lastSyncSeq) return;
     lastSyncSeq = status.seq;
-    sync = status;
+    sync = Object.assign(status, { connecting: sync.connecting });
     renderSync();
     const event = status.event || '';
     const vaultShown = !$('vault').hidden;
@@ -1474,7 +1490,7 @@
       return;
     }
     if (status.error && $('vault').hidden && !$('view-create').hidden) {
-      show(t('sync.err.' + status.error), 'error');
+      show(t('sync.err.' + status.error, { cloud: cloudName() }), 'error');
       return;
     }
     if (vaultShown && (event.startsWith('downloaded') || event.startsWith('merged'))) {
@@ -1487,25 +1503,32 @@
       if (event.includes('_conflicts')) messages.push(t('sync.event.conflicts'));
       notify(messages.join(' '), event.includes('_conflicts') ? 'error' : 'ok');
     } else if (vaultShown && status.error && status.error !== 'offline') {
-      notify(t('sync.err.' + status.error), 'error');
+      notify(t('sync.err.' + status.error, { cloud: cloudName() }), 'error');
     }
   };
 
-  $('sync-connect').addEventListener('click', async () => {
-    const result = await call('sync_connect');
+  async function connectCloud(provider) {
+    sync.connecting = provider;
+    const result = await call('sync_connect', provider);
     if (!result.ok) notify(errorText(result), 'error');
-  });
+  }
+  $('sync-connect').addEventListener('click', () => connectCloud('dropbox'));
+  $('sync-connect-google').addEventListener('click', () => connectCloud('google'));
   $('sync-now').addEventListener('click', () => call('sync_now'));
   $('sync-disconnect').addEventListener('click', async () => {
-    if (!confirm(t('sync.confirmDisconnect'))) return;
-    await call('sync_disconnect', confirm(t('sync.confirmDelete')));
+    const note = sync.provider === 'google' ? '\n\n' + t('sync.googleAccessNote') : '';
+    if (!confirm(t('sync.confirmDisconnect', { cloud: cloudName() }) + note)) return;
+    await call('sync_disconnect', confirm(t('sync.confirmDelete', { cloud: cloudName() })));
   });
   $('sync-indicator').addEventListener('click', openSettings);
-  $('open-cloud').addEventListener('click', async () => {
-    const result = await call('sync_open_from_cloud');
+  async function openFromCloud(provider) {
+    sync.connecting = provider;
+    const result = await call('sync_open_from_cloud', provider);
     if (!result.ok) { show(errorText(result), 'error'); return; }
     show(t('sync.connecting'));
-  });
+  }
+  $('open-cloud').addEventListener('click', () => openFromCloud('dropbox'));
+  $('open-cloud-google').addEventListener('click', () => openFromCloud('google'));
 
   // Conflicts of the selected entry: one box per conflicting field.
   const FIELD_KEYS = { title: 'field.title', username: 'field.username', password: 'field.password', urls: 'field.sites',

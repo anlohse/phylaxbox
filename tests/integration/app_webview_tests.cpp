@@ -315,7 +315,8 @@ TEST(AppPageWebview, DISABLED_RealWebviewEndToEnd) {
     };
     pb::app::sync_service::timings sync_timings;
     sync_timings.debounce = std::chrono::milliseconds(50);
-    pb::app::sync_service sync(store, kDevice, dropbox, "app-key", sync_hooks, 0, sync_timings);
+    pb::app::sync_service sync(store, kDevice, dropbox, pb::app::sync_service::cloud_keys{"app-key", "", ""},
+                               sync_hooks, 0, sync_timings);
     for (const auto& [name, call] : std::vector<std::pair<std::string, std::string (pb::app::sync_service::*)(const std::string&)>>{
              {"sync_status", &pb::app::sync_service::status},
              {"sync_connect", &pb::app::sync_service::connect},

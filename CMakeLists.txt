@@ -18,6 +18,11 @@ option(PB_BUILD_TESTS "Build the tests" ON)
 # Public app key of the Dropbox app (PKCE public client: there is no secret).
 # Register the redirect URI http://127.0.0.1:8881/phylaxbox/callback for it.
 set(PB_DROPBOX_APP_KEY "" CACHE STRING "Dropbox app key")
+# Google OAuth client of type "Desktop app" (Drive, drive.file scope). Google
+# requires the client secret even with PKCE; it is not confidential for
+# installed apps (ADR 0005).
+set(PB_GOOGLE_CLIENT_ID "" CACHE STRING "Google OAuth client id (Desktop app)")
+set(PB_GOOGLE_CLIENT_SECRET "" CACHE STRING "Google OAuth client secret (Desktop app; not confidential)")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

@@ -23,6 +23,12 @@
 #ifndef PB_DROPBOX_APP_KEY
 #define PB_DROPBOX_APP_KEY ""
 #endif
+#ifndef PB_GOOGLE_CLIENT_ID
+#define PB_GOOGLE_CLIENT_ID ""
+#endif
+#ifndef PB_GOOGLE_CLIENT_SECRET
+#define PB_GOOGLE_CLIENT_SECRET ""
+#endif
 
 #ifndef PB_WEBVIEW_DEVTOOLS
 #define PB_WEBVIEW_DEVTOOLS 0 // developer tools only in Debug builds
@@ -38,7 +44,8 @@ app_ui::app_ui()
                 std::vector<std::string>(std::begin(pb::app::BROWSER_EXTENSION_ORIGINS),
                                          std::end(pb::app::BROWSER_EXTENSION_ORIGINS)),
                 make_browser_ui_hooks()),
-      m_sync(m_store, pb::load_or_create_device_id(pb::default_device_id_path()), m_http, PB_DROPBOX_APP_KEY,
+      m_sync(m_store, pb::load_or_create_device_id(pb::default_device_id_path()), m_http,
+             pb::app::sync_service::cloud_keys{PB_DROPBOX_APP_KEY, PB_GOOGLE_CLIENT_ID, PB_GOOGLE_CLIENT_SECRET},
              make_sync_hooks()) {
 	w.set_title("PhylaxBox");
 	w.set_size(1000, 700, WEBVIEW_HINT_NONE);

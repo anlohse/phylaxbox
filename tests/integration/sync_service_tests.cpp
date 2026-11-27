@@ -2,6 +2,7 @@
 // OAuth flow through the real loopback listener (the "browser" follows the
 // redirect), the vault worker thread, debounced and retried synchronization.
 #include "fake_dropbox.h"
+#include "fake_google_drive.h"
 #include "fake_transport.h"
 #include "models/entry_ops.h"
 #include "oauth_loopback.h"
@@ -56,7 +57,8 @@ struct device {
     std::vector<json> statuses;
     std::unique_ptr<pb::app::sync_service> service;
 
-    device(fake_dropbox& dropbox, const std::string& id) {
+    device(pb::sync::http_transport& cloud, const std::string& id,
+           pb::app::sync_service::cloud_keys keys = {"app-key", "", ""}) {
         pb::app::sync_service::hooks h;
         h.run_on_worker = [this](const std::function<void()>& job) {
             std::promise<void> done;
@@ -93,7 +95,7 @@ struct device {
         t.period = std::chrono::hours(1);
         t.first_retry = std::chrono::milliseconds(100);
         t.max_retry = std::chrono::milliseconds(200);
-        service = std::make_unique<pb::app::sync_service>(store, id, dropbox, "app-key", h, 0, t);
+        service = std::make_unique<pb::app::sync_service>(store, id, cloud, keys, h, 0, t);
     }
 
     ~device() {
@@ -156,7 +158,8 @@ TEST(SyncService, NotOfferedWithoutAnAppKey) {
     fake_dropbox dropbox;
     temp_dir dir;
     pb::vault_store store(dir.path() / "v.phylaxbox", pb_test::fast_kdf());
-    pb::app::sync_service service(store, "0a6e1c1a-3f5d-4a8e-9c2b-7d4e5f6a7b8c", dropbox, "", {});
+    pb::app::sync_service service(store, "0a6e1c1a-3f5d-4a8e-9c2b-7d4e5f6a7b8c", dropbox,
+                                  pb::app::sync_service::cloud_keys{}, {});
     EXPECT_EQ(json::parse(service.status("[]")).at("available"), false);
     EXPECT_EQ(json::parse(service.connect("[]")).at("code"), "sync_unavailable");
 }
@@ -253,4 +256,41 @@ TEST(SyncService, OpenFromAnEmptyCloud) {
     b.wait_for("no_cloud_vault");
     EXPECT_TRUE(b.secrets.empty());
     EXPECT_FALSE(b.store.exists());
+}
+
+TEST(SyncService, GoogleDrive) {
+    pb_test::fake_google_drive drive;
+    const pb::app::sync_service::cloud_keys keys{"", "client.apps.googleusercontent.com", "secret"};
+    device a(drive, "0a6e1c1a-3f5d-4a8e-9c2b-7d4e5f6a7b8c", keys);
+    const json offered = json::parse(a.service->status("[]"));
+    EXPECT_EQ(offered.at("providers"), json::array({"google"}));
+    EXPECT_EQ(json::parse(a.service->connect(R"(["dropbox"])")).at("code"), "sync_unavailable");
+
+    a.on_vault([&] { a.store.create(kPassword, false); });
+    a.add("Bank");
+    ASSERT_EQ(json::parse(a.service->connect(R"(["google"])")).at("ok"), true);
+    const json connected = a.wait_for("connected");
+    EXPECT_EQ(connected.at("provider"), "google");
+    EXPECT_EQ(connected.at("account"), "alice@gmail.com");
+    a.wait_for("uploaded");
+    EXPECT_FALSE(drive.head_content().empty());
+
+    device b(drive, "0b6e1c1a-3f5d-4a8e-9c2b-7d4e5f6a7b8c", keys);
+    b.service->open_from_cloud(R"(["google"])");
+    b.wait_for("fetched");
+    b.on_vault([&] { b.store.unlock(kPassword); });
+    EXPECT_TRUE(b.has("Bank"));
+
+    // Disconnecting one computer must not cut the others off (Google revokes
+    // the whole grant): no revocation unless the cloud copy goes too.
+    b.service->disconnect("[]");
+    b.wait_for("disconnected");
+    EXPECT_EQ(drive.revocations, 0);
+    a.service->sync_now("[]");
+    a.wait_for("up_to_date");
+
+    a.service->disconnect("[true]");
+    a.wait_for("disconnected");
+    EXPECT_EQ(drive.revocations, 1);
+    EXPECT_TRUE(drive.head_content().empty()) << "the cloud copy was deleted";
 }

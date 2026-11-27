@@ -125,6 +125,7 @@ add_library(phylaxbox_desktop_lib STATIC
     src/browser_service.cpp
     src/credential_store.cpp
     src/sync_service.cpp
+    src/google_link.cpp
     src/phylaxboxframework.cpp
     src/httplib_transport.cpp
     src/oauth_loopback.cpp
@@ -137,6 +138,8 @@ add_library(phylaxbox_desktop_lib STATIC
 target_include_directories(phylaxbox_desktop_lib PUBLIC src ${PB_GENERATED_DIR})
 target_compile_definitions(phylaxbox_desktop_lib PUBLIC
     PB_DROPBOX_APP_KEY="${PB_DROPBOX_APP_KEY}"
+    PB_GOOGLE_CLIENT_ID="${PB_GOOGLE_CLIENT_ID}"
+    PB_GOOGLE_CLIENT_SECRET="${PB_GOOGLE_CLIENT_SECRET}"
     PB_VERSION_STRING="${PB_VERSION}"
     $<$<CONFIG:Debug>:PB_WEBVIEW_DEVTOOLS=1>)
 target_link_libraries(phylaxbox_desktop_lib PUBLIC

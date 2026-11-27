@@ -19,6 +19,7 @@ add_executable(phylaxbox_core_tests
     unit/lookalike_tests.cpp
     unit/merge_tests.cpp
     unit/sync_engine_tests.cpp
+    unit/google_drive_tests.cpp
 )
 target_include_directories(phylaxbox_core_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(phylaxbox_core_tests PRIVATE phylaxbox::core GTest::gtest_main)

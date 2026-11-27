@@ -94,6 +94,7 @@ add_library(phylaxbox_core STATIC
     sync/storage_factory.cpp
     sync/merge.cpp
     sync/sync_engine.cpp
+    sync/google_drive.cpp
     models/pbexceptions.cpp
     models/vault_document.cpp
     models/entry_ops.cpp

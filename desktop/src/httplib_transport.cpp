@@ -60,7 +60,16 @@ sync::http_response httplib_transport::post(const sync::http_request& request) {
         headers.emplace(name, value);
     }
 
-    const auto result = cli.Post(request.path, headers, request.body, request.content_type);
+    httplib::Result result;
+    if (request.method == "GET") {
+        result = cli.Get(request.path, headers);
+    } else if (request.method == "PATCH") {
+        result = cli.Patch(request.path, headers, request.body, request.content_type);
+    } else if (request.method == "DELETE") {
+        result = cli.Delete(request.path, headers, request.body, request.content_type);
+    } else {
+        result = cli.Post(request.path, headers, request.body, request.content_type);
+    }
     if (!result) {
         throw network_exception(request.base_url + request.path + ": " +
                                 httplib::to_string(result.error()));
