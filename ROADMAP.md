@@ -85,10 +85,14 @@ Tracks implementation against the [specification](docs/architecture/specificatio
 - [x] Sync orchestrator: after changes (5 s debounce), on unlock, every 5 min; offline retries with backoff; network off the vault thread (§6.2, §6.5, ADR 0004) — `38d7200`
 - [x] Three-way merge with field-level conflicts kept in the entry; conflict resolution in the item view (keep / use the other value) (§6.6, ADR 0004) — `38d7200`
 - [x] Refuse rollbacks using the vault revision; refuse a different vault; master password changes follow the newer copy (§12.1) — `38d7200`
-- [ ] Google Drive (`drive.file` or `appDataFolder`, §6.4)
+- [x] Google Drive: `drive.file` scope, vault in a visible "PhylaxBox" folder; head revision checked before and history verified after each upload (no conditional upload in Drive v3); disconnect does not revoke the other computers (ADR 0005, §6.4) — `bc3e9f1`
+  - [x] Tested against the real Google Drive with two computers — 2026-11-27
+  - [ ] Set the `GOOGLE_CLIENT_ID` variable and the `GOOGLE_CLIENT_SECRET` secret in the repository
+  - [ ] Publish the OAuth consent screen (in "Testing", refresh tokens expire after 7 days)
 - [ ] Register the Dropbox app, set the `DROPBOX_APP_KEY` repository variable, request production status
   - [x] App registered (App folder; files.content.read/write, account_info.read), key available — 2026-11-27
-  - [ ] Set the repository variable; request production status (Dropbox limits development apps to 500 users)
+  - [x] `DROPBOX_APP_KEY` repository variable set — 2026-11-27
+  - [ ] Request production status (Dropbox limits development apps to 500 users)
 - [x] Open the browser for OAuth on Linux (xdg-open) and macOS (open; not tested yet) — `38d7200`
 - [x] Offline and multi-device tests (§15.2): engine scenarios with two devices and a simulated cloud, the sync service against an in-memory Dropbox (OAuth through the real loopback), the WebView test — `38d7200`
   - [x] Tested against the real Dropbox with the registered app: two computers (connect, open from Dropbox, edits both ways, a password changed on both kept as a conflict, disconnect deleting the copy) — 2026-11-27
