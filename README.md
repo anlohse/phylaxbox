@@ -12,11 +12,11 @@ Progress and what is left: [ROADMAP.md](ROADMAP.md).
 | `core/crypto/`        | libsodium wrappers: Argon2id, XChaCha20-Poly1305, secure memory | implemented |
 | `core/vault/`         | Container v1 ([format](docs/vault-format/README.md)): password + recovery key slots, anti-rollback revision, compression | implemented |
 | `core/storage/`       | Local vault file (create, unlock, recovery, verified saves, versioned backups and restore), atomic file I/O, local configuration | implemented |
-| `core/sync/`          | Cloud storage over an abstract HTTP transport: Dropbox (PKCE OAuth, revision-checked uploads) | Dropbox implemented; Google Drive, merge pending |
-| `core/models/`        | Vault content schema 1 (entries, tombstones), shared types, errors | implemented; merge pending |
+| `core/sync/`          | Cloud storage over an abstract HTTP transport: Dropbox (PKCE OAuth, revision-checked uploads); three-way merge; sync engine (rollback checks, key slot changes) | Dropbox implemented; Google Drive pending |
+| `core/models/`        | Vault content schema 1 (entries, tombstones, sync conflicts), shared types, errors | implemented |
 | `core/web/`           | Site matching for the browser: URL parsing, punycode, registrable domains from the Public Suffix List, look-alike domain heuristics | implemented |
 | `ipc/`                | Local channel between the native host and the app: named pipe / Unix socket, current user only | implemented |
-| `desktop/src/`        | Desktop app: webview UI, async JS bridge to the vault, native clipboard and file dialogs, OS session lock watcher, browser service (pairing, authentication, extension requests), TLS transport, OAuth loopback listener | vault + credential management, settings, backups, browser integration |
+| `desktop/src/`        | Desktop app: webview UI, async JS bridge to the vault, native clipboard and file dialogs, OS session lock watcher, browser service (pairing, authentication, extension requests), sync service (Dropbox connection, scheduling), OS credential store, TLS transport, OAuth loopback listener | vault + credential management, settings, backups, browser integration, Dropbox sync |
 | `desktop/frontend/`   | `app.html` (embedded in the binary, with a hash-based CSP): create/unlock/recover, vault location, credential list, search, details, editor, password and passphrase generator, settings, backups, connected browsers, pairing dialog, auto-lock; Portuguese (Brazil) and English | implemented |
 | `native-host/`        | Browser Native Messaging host (spec §9): validates and relays messages to the app; browser manifests | implemented |
 | `browser-extension/`  | Manifest V3 extension for Chrome/Edge and Firefox: pairing, unlock, logins for the current site, search, fill, save and update logins (optional automatic detection), look-alike site warnings, generator, Ctrl+Shift+L; Portuguese (Brazil) and English ([protocol](docs/browser-integration/protocol.md)) | implemented |
@@ -36,7 +36,7 @@ Site matching uses the [Public Suffix List](https://publicsuffix.org/) (MPL 2.0)
 
 * Windows: Visual Studio 2022 (MSVC v143) and CMake ≥ 3.25
 * Linux: GCC ≥ 11, CMake ≥ 3.25, Ninja, `pkg-config autoconf autoconf-archive automake libtool`,
-  and for the desktop app `libgtk-3-dev libwebkit2gtk-4.1-dev`
+  and for the desktop app `libgtk-3-dev libwebkit2gtk-4.1-dev libsecret-1-dev`
 * [vcpkg](https://github.com/microsoft/vcpkg) cloned somewhere, with `VCPKG_ROOT` pointing to it.
   Dependencies are declared in [`vcpkg.json`](vcpkg.json) (manifest mode) and pinned by `builtin-baseline`;
   they are built automatically on the first configure.
@@ -111,15 +111,17 @@ tests: `cd browser-extension && node --test`.
 
 ## Dropbox
 
-Linking uses OAuth 2 authorization code + PKCE (public client — no app secret
-in the binary), with a one-shot listener on `127.0.0.1:8881`. Access tokens live only in memory.
-Saves are conditional on the last known revision (`rev`), so a concurrent save
-from another device raises `sync_conflict_exception` instead of being overwritten.
+Settings → Synchronization connects the vault (or, on a new computer, the first-run screen's
+"I already have a vault in Dropbox"). Linking uses OAuth 2 authorization code + PKCE (public
+client — no app secret in the binary), with a one-shot listener on `127.0.0.1:8881`. The
+refresh token goes to the OS credential store; access tokens live only in memory. Saves are
+conditional on the last known revision (`rev`), and changes from several computers are merged
+three-way ([ADR 0004](docs/architecture/adr/0004-cloud-sync.md)).
 
 To enable it in a build:
 
 1. Create an app at <https://www.dropbox.com/developers/apps> with **Scoped access** and **App folder**.
-2. Permissions: `files.content.read`, `files.content.write`.
+2. Permissions: `files.content.read`, `files.content.write`, `account_info.read` (to show the connected account).
 3. OAuth 2 → Redirect URIs: `http://127.0.0.1:8881/phylaxbox/callback`. Allow public clients (PKCE).
 4. Configure with the app key: `cmake --preset windows -DPB_DROPBOX_APP_KEY=<app key>`.
 

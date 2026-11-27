@@ -17,6 +17,8 @@ add_executable(phylaxbox_core_tests
     unit/settings_tests.cpp
     unit/site_match_tests.cpp
     unit/lookalike_tests.cpp
+    unit/merge_tests.cpp
+    unit/sync_engine_tests.cpp
 )
 target_include_directories(phylaxbox_core_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(phylaxbox_core_tests PRIVATE phylaxbox::core GTest::gtest_main)
@@ -41,6 +43,7 @@ if(PB_BUILD_DESKTOP)
         integration/oauth_loopback_tests.cpp
         integration/app_webview_tests.cpp
         integration/secret_clipboard_tests.cpp
+        integration/sync_service_tests.cpp
     )
     target_include_directories(phylaxbox_desktop_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(phylaxbox_desktop_tests PRIVATE phylaxbox_desktop_lib GTest::gtest_main)

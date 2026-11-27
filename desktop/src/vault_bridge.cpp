@@ -46,6 +46,7 @@ const char* passphrase = "Choose between 4 and 20 words and a separator without 
 const char* bad_settings = "One of the settings is out of range.";
 const char* backup_not_found = "That backup no longer exists.";
 const char* dialog = "File dialogs are not available.";
+const char* conflict_not_found = "That conflict was already resolved.";
 } // namespace msg
 
 enum class context { unlock, recover, other };
@@ -170,6 +171,7 @@ json summary(const vault_entry& e) {
             {"urls", strings(e.urls)},
             {"tags", strings(e.tags)},
             {"favorite", e.favorite},
+            {"conflicts", e.conflicts.size()},
             {"updatedAt", to_secure(e.updated_at)}};
 }
 
@@ -221,6 +223,54 @@ vault_bridge::vault_bridge(vault_store& store, std::string device_id,
 
 void vault_bridge::save_settings() { m_settings.save(m_settings_file); }
 
+void vault_bridge::changed() {
+    if (m_hooks.on_changed) m_hooks.on_changed();
+}
+
+void vault_bridge::unlocked() {
+    if (m_hooks.on_unlocked) m_hooks.on_unlocked();
+}
+
+std::string vault_bridge::reveal_conflict(const std::string& request) {
+    return handle(request, 2, context::other, [&](json& args) {
+        const std::string id = plain_string(args[0]);
+        const auto& e = find_entry(m_store.document(), id);
+        const auto index = unsigned_number(args[1]);
+        if (index >= e.conflicts.size()) return fail("conflict_not_found", msg::conflict_not_found);
+        return ok({{"value", e.conflicts[index].value}});
+    });
+}
+
+std::string vault_bridge::resolve_conflict(const std::string& request) {
+    return handle(request, 3, context::other, [&](json& args) {
+        const std::string id = plain_string(args[0]);
+        const auto index = unsigned_number(args[1]);
+        const std::string choice = plain_string(args[2]);
+        if (choice != "keep" && choice != "use") bad_argument();
+        const auto& e = find_entry(m_store.document(), id);
+        if (index >= e.conflicts.size()) return fail("conflict_not_found", msg::conflict_not_found);
+        mutate(m_store, [&](vault_document& doc) {
+            for (auto& entry : doc.entries) {
+                if (entry.id != id) continue;
+                const entry_conflict c = entry.conflicts[index];
+                entry.conflicts.erase(entry.conflicts.begin() + static_cast<std::ptrdiff_t>(index));
+                if (choice == "use") {
+                    set_entry_field(entry, c.field, c.value);
+                    // Other alternatives of that field that equal the new value are moot.
+                    std::erase_if(entry.conflicts, [&](const entry_conflict& other) {
+                        return other.field == c.field && other.value == c.value;
+                    });
+                }
+                entry.revision++;
+                entry.updated_at = utc_now();
+                entry.device_id = m_device_id;
+            }
+        });
+        changed();
+        return ok();
+    });
+}
+
 // --- session ---------------------------------------------------------------
 
 std::string vault_bridge::status(const std::string& request) {
@@ -241,6 +291,7 @@ std::string vault_bridge::create(const std::string& request) {
     return handle(request, 2, context::other, [&](json& args) {
         const auto& password = string_ref(args[0]);
         const auto key = m_store.create(view(password), boolean(args[1]));
+        unlocked();
         json reply = {{"recoveryKey", nullptr}};
         if (key) reply["recoveryKey"] = to_secure(key->to_text());
         return ok(std::move(reply));
@@ -252,6 +303,7 @@ std::string vault_bridge::unlock(const std::string& request) {
         const auto& password = string_ref(args[0]);
         if (password.empty()) return fail("empty_password", msg::wrong_password);
         m_store.unlock(view(password));
+        unlocked();
         return ok({{"entries", m_store.document().entries.size()}});
     });
 }
@@ -267,6 +319,8 @@ std::string vault_bridge::recover(const std::string& request) {
         const recovery_key key = recovery_key::parse(view(key_text));
         m_store.unlock_with_recovery_key(key);
         m_store.change_password(view(new_password));
+        unlocked();
+        changed();
         return ok({{"entries", m_store.document().entries.size()}});
     });
 }
@@ -350,6 +404,17 @@ std::string vault_bridge::get(const std::string& request) {
         entry["notes"] = e.notes;
         entry["createdAt"] = to_secure(e.created_at);
         entry["hasPassword"] = !e.password.empty();
+        json conflicts = json::array();
+        for (std::size_t i = 0; i < e.conflicts.size(); ++i) {
+            const auto& c = e.conflicts[i];
+            json item = {{"index", i},
+                         {"field", to_secure(c.field)},
+                         {"deviceId", to_secure(c.device_id)},
+                         {"detectedAt", to_secure(c.detected_at)}};
+            item["value"] = c.field == "password" ? json() : c.value; // shown on request
+            conflicts.push_back(std::move(item));
+        }
+        entry["conflicts"] = std::move(conflicts);
         return ok({{"entry", std::move(entry)}});
     });
 }
@@ -369,6 +434,7 @@ std::string vault_bridge::add(const std::string& request) {
         mutate(m_store, [&](vault_document& doc) {
             id = add_entry(doc, std::move(fields), m_device_id, utc_now());
         });
+        changed();
         return ok({{"id", to_secure(id)}});
     });
 }
@@ -380,6 +446,7 @@ std::string vault_bridge::update(const std::string& request) {
         mutate(m_store, [&](vault_document& doc) {
             update_entry(doc, id, std::move(fields), m_device_id, utc_now());
         });
+        changed();
         return ok();
     });
 }
@@ -388,6 +455,7 @@ std::string vault_bridge::remove(const std::string& request) {
     return handle(request, 1, context::other, [&](json& args) {
         const std::string id = plain_string(args[0]);
         mutate(m_store, [&](vault_document& doc) { delete_entry(doc, id, m_device_id, utc_now()); });
+        changed();
         return ok();
     });
 }
@@ -399,6 +467,7 @@ std::string vault_bridge::favorite(const std::string& request) {
         mutate(m_store, [&](vault_document& doc) {
             set_favorite(doc, id, value, m_device_id, utc_now());
         });
+        changed();
         return ok();
     });
 }
@@ -484,6 +553,7 @@ std::string vault_bridge::settings_set_vault(const std::string& request) {
             return fail("bad_settings", msg::bad_settings);
         }
         mutate(m_store, [&](vault_document& doc) { p.apply_to(doc); });
+        changed();
         return ok();
     });
 }
@@ -499,6 +569,7 @@ std::string vault_bridge::change_password(const std::string& request) {
         }
         if (!m_store.verify_password(view(current))) return fail("wrong_password", msg::wrong_password);
         m_store.change_password(view(next));
+        changed();
         return ok();
     });
 }
@@ -509,6 +580,7 @@ std::string vault_bridge::regenerate_recovery_key(const std::string& request) {
             return fail("wrong_password", msg::wrong_password);
         }
         const recovery_key key = m_store.regenerate_recovery_key();
+        changed();
         return ok({{"recoveryKey", to_secure(key.to_text())}});
     });
 }
@@ -519,6 +591,7 @@ std::string vault_bridge::remove_recovery_key(const std::string& request) {
             return fail("wrong_password", msg::wrong_password);
         }
         m_store.remove_recovery_key();
+        changed();
         return ok();
     });
 }
@@ -550,6 +623,7 @@ std::string vault_bridge::backup_restore(const std::string& request) {
             return fail("backup_not_found", msg::backup_not_found);
         }
         m_store.restore_backup(path);
+        changed();
         return ok({{"entries", m_store.document().entries.size()}});
     });
 }
@@ -564,6 +638,8 @@ std::string vault_bridge::unlock_from_backup(const std::string& request) {
             return fail("backup_not_found", msg::backup_not_found);
         }
         m_store.unlock_from_backup(view(password), path);
+        unlocked();
+        changed();
         return ok({{"entries", m_store.document().entries.size()}});
     });
 }

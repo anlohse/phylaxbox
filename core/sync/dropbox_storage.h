@@ -26,6 +26,11 @@ public:
     std::string upload(byte_view data, const std::string& base_rev) override;
     void remove() override;
 
+    // The connected account's e-mail (or display name), to show the user.
+    std::string account_name();
+    // Revokes the refresh token and its access tokens (on disconnect, §6.3).
+    void revoke();
+
 private:
     // Sends an authenticated request. Refreshes the access token when it is
     // missing or about to expire, and once more if Dropbox answers 401.

@@ -284,6 +284,57 @@ void vault_store::unlock_from_backup(std::string_view password,
     }
 }
 
+std::vector<std::uint8_t> vault_store::file_bytes() const { return file_io::read_file(m_path); }
+
+vault_document vault_store::read_version(byte_view file, std::uint64_t& revision) const {
+    require_unlocked();
+    secure_bytes content;
+    revision = m_container->read_version(file, content);
+    return vault_document::from_json(content.as_string_view());
+}
+
+void vault_store::adopt_version(byte_view file) {
+    require_unlocked();
+    // Check it first (same vault, intact, valid content): nothing changes otherwise.
+    std::uint64_t revision = 0;
+    vault_document doc = read_version(file, revision);
+    if (exists()) back_up_current_file();
+    file_io::write_file_atomic(m_path, file);
+    if (file_io::read_file(m_path) != std::vector<std::uint8_t>(file.data, file.data + file.size)) {
+        throw pbexception(ErrorCodes::SAVE_VERIFICATION_FAILED, "vault file read back differs from what was written");
+    }
+    secure_bytes ignored;
+    m_container->reload(file, ignored); // its key slots and revision
+    m_document = std::move(doc);
+}
+
+void vault_store::apply_merge(vault_document merged, std::optional<std::vector<std::uint8_t>> slots_from,
+                              std::uint64_t min_revision) {
+    require_unlocked();
+    merged.validate();
+    if (slots_from) {
+        // Adopting the other version's key slots is harmless even if the save
+        // below fails: same vault key, and that version is the newer one.
+        secure_bytes ignored;
+        m_container->reload(*slots_from, ignored);
+    }
+    m_container->ensure_revision_above(min_revision);
+    vault_document previous = std::move(*m_document);
+    m_document = std::move(merged);
+    try {
+        save(true);
+    } catch (...) {
+        m_document = std::move(previous);
+        throw;
+    }
+}
+
+void vault_store::install_file(byte_view file) {
+    if (exists()) throw pbexception(ErrorCodes::VAULT_EXISTS, "a vault already exists here");
+    vault_header::parse(file, content_type::vault); // a vault file, or throws
+    file_io::write_file_atomic(m_path, file);
+}
+
 void vault_store::lock() {
     m_container.reset();
     m_document.reset();

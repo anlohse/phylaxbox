@@ -9,11 +9,15 @@
 // GoogleTest and JSON first: on Linux <webview/webview.h> pulls in X11, whose
 // macros (None, Bool, Status...) break gtest's headers if they come later.
 #include <gtest/gtest.h>
+#include <httplib.h>
 #include <nlohmann/json.hpp>
 
 #include "app_page.h"
 #include "browser_pairings.h"
 #include "browser_service.h"
+#include "fake_dropbox.h"
+#include "oauth_loopback.h"
+#include "sync_service.h"
 #include "storage/device_settings.h"
 #include "storage/vault_store.h"
 #include "test_helpers.h"
@@ -24,6 +28,9 @@
 
 #include <atomic>
 #include <chrono>
+#include <future>
+#include <map>
+#include <thread>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -156,6 +163,11 @@ const char* DRIVER = R"js(
       $('browser-rows').querySelector('button').click();
       await until('revoked', () => $('browser-rows').children.length === 0);
       step('revoked:' + vaultStatus() + '|' + $('browsers-empty').hidden);
+      // Synchronization: connect (the "browser" approves at once) and upload.
+      $('sync-connect').click();
+      await until('synced', () => $('sync-text').textContent.includes('alice@example.com') &&
+                                  $('sync-indicator').textContent === '☁ Synchronized' && !$('sync-now').hidden);
+      step('sync:' + $('sync-text').textContent.split(' Last')[0] + '|' + $('sync-indicator').textContent);
       $('close-settings').click();
       $('entry-list').children[0].click();
       await until('select Email', () => $('d-title').textContent === 'Email');
@@ -253,6 +265,65 @@ TEST(AppPageWebview, DISABLED_RealWebviewEndToEnd) {
     pb::app::bind_async(w, worker, closing, "browser_revoke", [&](const std::string& r) { return browsers.revoke(r); });
     pb::app::bind_async(w, worker, closing, "browser_pair_answer",
                         [&](const std::string& r) { return browsers.pair_answer(r); });
+
+    // Synchronization against an in-memory Dropbox.
+    pb_test::fake_dropbox dropbox;
+    std::vector<std::thread> browser_threads;
+    std::mutex secrets_mutex;
+    std::map<std::string, std::string> secrets;
+    pb::app::sync_service::hooks sync_hooks;
+    sync_hooks.run_on_worker = [&](const std::function<void()>& job) {
+        std::promise<void> done;
+        if (!worker.post([&] {
+                job();
+                done.set_value();
+            })) {
+            return;
+        }
+        done.get_future().wait();
+    };
+    sync_hooks.on_status = [&](const std::string& status) {
+        if (closing) return;
+        w.dispatch([&w, &closing, status] {
+            if (!closing) w.eval("window.pbOnSyncStatus && window.pbOnSyncStatus(" + status + ")");
+        });
+    };
+    sync_hooks.open_browser = [&](const std::string& url) {
+        const auto q = pb_test::parse_form(url.substr(url.find('?') + 1));
+        const auto redirect = q.at("redirect_uri");
+        const int port = std::stoi(redirect.substr(redirect.rfind(':') + 1));
+        const std::string state = q.at("state");
+        browser_threads.emplace_back([port, state] {
+            httplib::Client cli("127.0.0.1", port);
+            cli.Get(std::string(pb::app::oauth_loopback_receiver::CALLBACK_PATH) + "?code=auth-code&state=" + state);
+        });
+        return true;
+    };
+    sync_hooks.store_secret = [&](const std::string& k, const std::string& v) {
+        std::lock_guard<std::mutex> lock(secrets_mutex);
+        secrets[k] = v;
+        return true;
+    };
+    sync_hooks.load_secret = [&](const std::string& k) -> std::optional<std::string> {
+        std::lock_guard<std::mutex> lock(secrets_mutex);
+        const auto it = secrets.find(k);
+        return it == secrets.end() ? std::nullopt : std::optional<std::string>(it->second);
+    };
+    sync_hooks.erase_secret = [&](const std::string& k) {
+        std::lock_guard<std::mutex> lock(secrets_mutex);
+        secrets.erase(k);
+    };
+    pb::app::sync_service::timings sync_timings;
+    sync_timings.debounce = std::chrono::milliseconds(50);
+    pb::app::sync_service sync(store, kDevice, dropbox, "app-key", sync_hooks, 0, sync_timings);
+    for (const auto& [name, call] : std::vector<std::pair<std::string, std::string (pb::app::sync_service::*)(const std::string&)>>{
+             {"sync_status", &pb::app::sync_service::status},
+             {"sync_connect", &pb::app::sync_service::connect},
+             {"sync_now", &pb::app::sync_service::sync_now},
+             {"sync_disconnect", &pb::app::sync_service::disconnect},
+             {"sync_open_from_cloud", &pb::app::sync_service::open_from_cloud}}) {
+        pb::app::bind_async(w, worker, closing, name, [&sync, call = call](const std::string& r) { return (sync.*call)(r); });
+    }
     w.bind("__step", [&](const std::string& req) {
         steps.push_back(nlohmann::json::parse(req).at(0).get<std::string>());
         return std::string();
@@ -266,7 +337,9 @@ TEST(AppPageWebview, DISABLED_RealWebviewEndToEnd) {
                            sizeof(pb::app::APP_PAGE_HTML)));
     w.run();
     closing = true;
+    sync.stop();
     worker.stop();
+    for (auto& t : browser_threads) t.join();
 
     const std::vector<std::string> expected = {
         "pair:A extensão do PhylaxBox no Chrome quer usar este cofre.|" + request->code,
@@ -287,6 +360,7 @@ TEST(AppPageWebview, DISABLED_RealWebviewEndToEnd) {
         "en:en|Settings|This vault has a recovery key.",
         "browsers:Firefox/Never|true",
         "revoked:ok|Browser removed.|false",
+        "sync:Synchronized with Dropbox (alice@example.com).|☁ Synchronized",
         "copied:ok|Password copied. The clipboard will be cleared in 45 s.",
         "locked:ok|Vault locked.",
         "wrong:error|Wrong master password.",
@@ -297,6 +371,7 @@ TEST(AppPageWebview, DISABLED_RealWebviewEndToEnd) {
     EXPECT_EQ(steps, expected);
     EXPECT_EQ(browsers.broker().status(request->id), pb::app::pairing_broker::state::approved);
     EXPECT_TRUE(pairings.list().empty());
+    EXPECT_TRUE(dropbox.file()) << "the vault was uploaded";
 
     // What reached the clipboard: the generated password of "Banco", then the
     // password of "Email", cleared after the configured time.

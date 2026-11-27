@@ -210,6 +210,22 @@ The payload content of a `content_type = 1` file is UTF-8 JSON:
   and per entry/tombstone) and write them back unchanged. A `schema` greater
   than the reader's is refused ("written by a newer version").
 * At most 100 000 entries and 100 000 tombstones.
+* **Synchronization conflicts** (optional, omitted when empty). When a field
+  changed to different values on two devices, the entry keeps one value and
+  lists the other ones, until the user picks one
+  ([ADR 0004](../architecture/adr/0004-cloud-sync.md)):
+
+  ```json
+  "conflicts": [
+    { "field": "password", "value": "the other value",
+      "deviceId": "9b6e1c1a-…", "detectedAt": "2026-11-27T10:00:00.000Z" }
+  ]
+  ```
+
+  `field` is one of `title`, `username`, `password`, `urls`, `application`,
+  `notes`, `tags`, `favorite`. `value` has that field's type (string, array of
+  strings, boolean). At most 50 per entry. Older readers keep the list as an
+  unknown field.
 
 The device-local config (`content_type = 2`) has its own JSON, versioned by
 its `format` field.

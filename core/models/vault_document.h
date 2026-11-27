@@ -20,6 +20,23 @@
 // allocator and is freed without wiping.
 namespace pb {
 
+// A field changed on two devices before they synchronized (spec §6.6): the
+// entry keeps one value, this records the other until the user chooses.
+struct entry_conflict {
+    // "title" | "username" | "password" | "urls" | "application" | "notes" |
+    // "tags" | "favorite"
+    std::string field;
+    secure_json value;        // the other value (string, array of strings or bool)
+    std::string device_id;    // device that made the other change
+    std::string detected_at;  // RFC 3339 UTC
+
+    bool operator==(const entry_conflict& o) const { return field == o.field && value == o.value; }
+};
+
+// Names of the entry fields that can conflict, in display order.
+inline constexpr const char* ENTRY_FIELDS[] = {"title", "username", "password", "urls",
+                                               "application", "notes", "tags", "favorite"};
+
 struct vault_entry {
     std::string id; // lowercase canonical UUID, stable for the entry's life
     secure_string title;
@@ -34,10 +51,19 @@ struct vault_entry {
     std::string updated_at;
     std::uint64_t revision = 1; // incremented on every change of this entry
     std::string device_id;      // device that made the latest change
+    // Unresolved synchronization conflicts (empty almost always).
+    std::vector<entry_conflict> conflicts;
 
     // Fields written by newer versions, preserved verbatim on save.
     secure_json extra = secure_json::object();
+
+    static constexpr std::size_t MAX_CONFLICTS = 50;
 };
+
+// The value of one of ENTRY_FIELDS as JSON, and back. set_entry_field throws
+// vault_format_exception for an unknown field or a value of the wrong type.
+secure_json entry_field(const vault_entry& e, std::string_view field);
+void set_entry_field(vault_entry& e, std::string_view field, const secure_json& value);
 
 // What remains of a deleted entry: no secrets, only what synchronization
 // needs to stop the entry from reappearing (spec §6.6).

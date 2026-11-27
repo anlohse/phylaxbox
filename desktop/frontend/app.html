@@ -97,6 +97,11 @@
   dialog { width: min(420px, calc(100% - 32px)); padding: 24px; border: 1px solid var(--border); border-radius: 12px;
            background: var(--card); color: var(--fg); }
   dialog::backdrop { background: rgba(0, 0, 0, .45); }
+  #sync-indicator { font-size: 13px; }
+  #sync-indicator.error, .conflict-mark { color: var(--error); }
+  .conflict { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-fg); }
+  .conflict p { margin: 0 0 6px; }
+  .conflict .value { font-weight: 600; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -122,6 +127,7 @@
       <p class="warn" data-i18n="create.warning"></p>
       <button type="submit" data-i18n="create.submit"></button>
     </form>
+    <p class="small" id="open-cloud-row" hidden><button type="button" class="link" id="open-cloud" data-i18n="sync.openFromCloud"></button></p>
   </section>
 
   <section id="view-recovery-key" hidden>
@@ -192,6 +198,7 @@
     <select id="tag-filter" data-i18n-aria="vault.tagFilter"></select>
     <span class="spacer"></span>
     <button type="button" id="new-entry" data-i18n="vault.new"></button>
+    <button type="button" class="link" id="sync-indicator" hidden></button>
     <button type="button" class="secondary" id="open-settings" data-i18n="vault.settings"></button>
     <button type="button" class="secondary" id="lock" data-i18n="vault.lock"></button>
   </header>
@@ -204,6 +211,7 @@
 
       <div id="detail-view" hidden>
         <h2 id="d-title"></h2>
+        <div id="d-conflicts"></div>
         <dl>
           <dt data-i18n="field.username"></dt>
           <dd><span class="value" id="d-username"></span>
@@ -342,6 +350,17 @@
       </div>
     </section>
 
+    <section class="card" id="sync-card">
+      <h3 data-i18n="settings.sync"></h3>
+      <p class="hint" data-i18n="sync.hint"></p>
+      <p id="sync-text"></p>
+      <div class="actions">
+        <button type="button" id="sync-connect" data-i18n="sync.connect"></button>
+        <button type="button" class="secondary" id="sync-now" data-i18n="sync.now"></button>
+        <button type="button" class="secondary" id="sync-disconnect" data-i18n="sync.disconnect"></button>
+      </div>
+    </section>
+
     <section class="card">
       <h3 data-i18n="settings.backups"></h3>
       <p class="hint" data-i18n="settings.backupsHint"></p>
@@ -449,6 +468,37 @@
       'settings.newRecoveryKey': 'Gerar nova chave', 'settings.removeRecoveryKey': 'Remover chave',
       'settings.recoveryRemoved': 'Chave de recuperação removida.', 'settings.removeRecoveryConfirm': 'Remover a chave de recuperação? Sem ela, esquecer a senha mestra significa perder o cofre.',
       'settings.backups': 'Backups', 'settings.backupsHint': 'Versões anteriores do cofre, guardadas criptografadas na pasta "backups" ao lado dele.',
+      'settings.sync': 'Sincronização',
+      'sync.hint': 'Mantém este cofre igual em todos os seus computadores, por meio de uma cópia criptografada na sua conta do Dropbox (só a pasta do app). A senha mestra nunca sai deste computador.',
+      'sync.unavailable': 'A sincronização com o Dropbox não está disponível nesta versão do PhylaxBox.',
+      'sync.notConnected': 'Este cofre não está sincronizado.',
+      'sync.connect': 'Conectar ao Dropbox', 'sync.now': 'Sincronizar agora', 'sync.disconnect': 'Desconectar',
+      'sync.connecting': 'Autorize o PhylaxBox no navegador que acabou de abrir…',
+      'sync.connected': 'Sincronizado com o Dropbox ({account}).', 'sync.last': 'Última sincronização: {when}.',
+      'sync.notPersisted': 'Não há cofre de credenciais do sistema: será preciso conectar de novo ao reabrir o app.',
+      'sync.confirmDisconnect': 'Desconectar do Dropbox? A cópia na nuvem continua lá; os outros computadores não são afetados.',
+      'sync.confirmDelete': 'Apagar também a cópia criptografada do Dropbox? Os outros computadores deixam de sincronizar. (Cancelar mantém a cópia.)',
+      'sync.err.delete_failed': 'Não foi possível apagar a cópia no Dropbox; nada foi desconectado.',
+      'sync.openFromCloud': 'Já tenho um cofre no Dropbox',
+      'sync.fetched': 'Cofre baixado do Dropbox. Digite a sua senha mestra.',
+      'sync.state.idle': '☁ Sincronizado', 'sync.state.syncing': '☁ Sincronizando…', 'sync.state.connecting': '☁ Conectando…',
+      'sync.state.offline': '☁ Sem conexão', 'sync.state.error': '⚠ Sincronização',
+      'sync.event.downloaded': 'Alterações de outro computador foram trazidas.',
+      'sync.event.merged': 'Alterações deste e de outro computador foram combinadas.',
+      'sync.event.password': 'A senha mestra foi trocada em outro computador: use a nova senha da próxima vez.',
+      'sync.event.conflicts': 'Alguns itens foram alterados nos dois computadores: confira os marcados com ⚠.',
+      'sync.err.offline': 'Sem conexão com o Dropbox. A sincronização continua quando a conexão voltar.',
+      'sync.err.not_linked': 'O acesso ao Dropbox foi revogado. Conecte de novo.',
+      'sync.err.rollback': 'A cópia no Dropbox é mais antiga do que a última sincronizada (alguém a restaurou?). Nada foi alterado. Confira o Dropbox.',
+      'sync.err.foreign': 'O arquivo no Dropbox é de outro cofre ou está danificado. Nada foi alterado.',
+      'sync.err.no_cloud_vault': 'Não há cofre no Dropbox desta conta.',
+      'sync.err.connect_timeout': 'A autorização no navegador não foi concluída a tempo.',
+      'sync.err.connect_failed': 'Não foi possível conectar ao Dropbox.',
+      'sync.err.failed': 'A sincronização falhou; ela será tentada de novo.',
+      'conflict.text': 'O campo “{field}” também foi alterado em outro computador para:',
+      'conflict.keep': 'Manter o atual', 'conflict.use': 'Usar este', 'conflict.resolved': 'Conflito resolvido.',
+      'conflict.list': 'alterado em dois computadores',
+      'field.application': 'Aplicativo',
       'settings.browsers': 'Navegadores conectados',
       'settings.browsersHint': 'A extensão do PhylaxBox preenche logins no navegador. Cada navegador precisa ser aprovado aqui uma vez; remova os que não usa mais.',
       'browsers.name': 'Navegador', 'browsers.paired': 'Aprovado em', 'browsers.lastUsed': 'Último uso', 'browsers.never': 'Nunca',
@@ -473,6 +523,8 @@
       'err.wrong_recovery_key': 'Chave de recuperação incorreta para este cofre.',
       'err.invalid_recovery_key': 'Chave de recuperação inválida. Confira se foi digitada corretamente.',
       'err.no_recovery_key': 'Este cofre não tem chave de recuperação.', 'err.weak_password': 'A senha mestra precisa ter pelo menos 8 caracteres.',
+      'err.conflict_not_found': 'Esse conflito já foi resolvido.', 'err.busy': 'Já há uma conexão em andamento.',
+      'err.sync_unavailable': 'A sincronização não está disponível nesta versão.',
       'err.vault_exists': 'Já existe um cofre neste local.', 'err.not_found': 'Nenhum cofre foi encontrado neste local.',
       'err.io_error': 'Não foi possível ler ou gravar o arquivo do cofre.',
       'err.corrupted': 'O arquivo do cofre está danificado ou foi alterado.',
@@ -543,6 +595,37 @@
       'settings.newRecoveryKey': 'Generate a new key', 'settings.removeRecoveryKey': 'Remove key',
       'settings.recoveryRemoved': 'Recovery key removed.', 'settings.removeRecoveryConfirm': 'Remove the recovery key? Without it, forgetting the master password means losing the vault.',
       'settings.backups': 'Backups', 'settings.backupsHint': 'Earlier versions of the vault, kept encrypted in the "backups" folder next to it.',
+      'settings.sync': 'Synchronization',
+      'sync.hint': 'Keeps this vault the same on all your computers through an encrypted copy in your Dropbox account (the app folder only). The master password never leaves this computer.',
+      'sync.unavailable': 'Dropbox synchronization is not available in this version of PhylaxBox.',
+      'sync.notConnected': 'This vault is not synchronized.',
+      'sync.connect': 'Connect to Dropbox', 'sync.now': 'Synchronize now', 'sync.disconnect': 'Disconnect',
+      'sync.connecting': 'Authorize PhylaxBox in the browser that just opened…',
+      'sync.connected': 'Synchronized with Dropbox ({account}).', 'sync.last': 'Last synchronization: {when}.',
+      'sync.notPersisted': 'There is no system credential store: you will need to connect again after reopening the app.',
+      'sync.confirmDisconnect': 'Disconnect from Dropbox? The cloud copy stays there; other computers are not affected.',
+      'sync.confirmDelete': 'Also delete the encrypted copy from Dropbox? Other computers stop synchronizing. (Cancel keeps the copy.)',
+      'sync.err.delete_failed': 'Could not delete the Dropbox copy; nothing was disconnected.',
+      'sync.openFromCloud': 'I already have a vault in Dropbox',
+      'sync.fetched': 'Vault downloaded from Dropbox. Enter your master password.',
+      'sync.state.idle': '☁ Synchronized', 'sync.state.syncing': '☁ Synchronizing…', 'sync.state.connecting': '☁ Connecting…',
+      'sync.state.offline': '☁ Offline', 'sync.state.error': '⚠ Synchronization',
+      'sync.event.downloaded': 'Changes from another computer were brought in.',
+      'sync.event.merged': 'Changes from this and another computer were combined.',
+      'sync.event.password': 'The master password was changed on another computer: use the new one next time.',
+      'sync.event.conflicts': 'Some items were changed on both computers: check the ones marked ⚠.',
+      'sync.err.offline': 'No connection to Dropbox. Synchronization resumes when it is back.',
+      'sync.err.not_linked': 'Access to Dropbox was revoked. Connect again.',
+      'sync.err.rollback': 'The Dropbox copy is older than the last synchronized one (was it restored?). Nothing was changed. Check Dropbox.',
+      'sync.err.foreign': 'The file in Dropbox belongs to another vault or is damaged. Nothing was changed.',
+      'sync.err.no_cloud_vault': 'There is no vault in this Dropbox account.',
+      'sync.err.connect_timeout': 'The authorization in the browser was not completed in time.',
+      'sync.err.connect_failed': 'Could not connect to Dropbox.',
+      'sync.err.failed': 'Synchronization failed; it will be tried again.',
+      'conflict.text': 'The field “{field}” was also changed on another computer to:',
+      'conflict.keep': 'Keep the current one', 'conflict.use': 'Use this one', 'conflict.resolved': 'Conflict resolved.',
+      'conflict.list': 'changed on two computers',
+      'field.application': 'Application',
       'settings.browsers': 'Connected browsers',
       'settings.browsersHint': 'The PhylaxBox extension fills logins in your browser. Each browser has to be approved here once; remove the ones you no longer use.',
       'browsers.name': 'Browser', 'browsers.paired': 'Approved', 'browsers.lastUsed': 'Last used', 'browsers.never': 'Never',
@@ -567,6 +650,8 @@
       'err.wrong_recovery_key': 'Wrong recovery key for this vault.',
       'err.invalid_recovery_key': 'Invalid recovery key. Check that it was typed correctly.',
       'err.no_recovery_key': 'This vault has no recovery key.', 'err.weak_password': 'The master password needs at least 8 characters.',
+      'err.conflict_not_found': 'That conflict was already resolved.', 'err.busy': 'A connection is already in progress.',
+      'err.sync_unavailable': 'Synchronization is not available in this version.',
       'err.vault_exists': 'A vault already exists at this location.', 'err.not_found': 'No vault was found at this location.',
       'err.io_error': 'The vault file could not be read or written.',
       'err.corrupted': 'The vault file is damaged or was modified.',
@@ -665,6 +750,7 @@
     if (status.unlocked) { await openVault(); show(''); }
     else if (status.exists) { authView('unlock', 'unlock-password'); show(''); }
     else { authView('create', 'create-password'); show(''); }
+    await refreshSync();
     const browsers = await call('browsers_list');
     if (browsers.ok && browsers.pending.length) window.pbOnPairingRequest(browsers.pending[0]);
   }
@@ -884,6 +970,13 @@
       const title = document.createElement('span');
       title.className = 'title';
       title.textContent = e.title;
+      if (e.conflicts) {
+        const mark = document.createElement('span');
+        mark.className = 'conflict-mark';
+        mark.textContent = ' ⚠';
+        mark.title = t('conflict.list');
+        title.append(mark);
+      }
       const sub = document.createElement('span');
       sub.className = 'sub';
       sub.textContent = e.username || e.urls[0] || '';
@@ -941,6 +1034,7 @@
     $('d-notes').textContent = current.notes || '—';
     $('d-updated').textContent = formatDate(current.updatedAt);
     $('toggle-favorite').textContent = t(current.favorite ? 'entry.unfavorite' : 'entry.favorite');
+    renderConflicts();
     showDetail('view');
     if (!current.hasPassword) $('d-password').textContent = '—';
   }
@@ -1110,6 +1204,7 @@
     $('about-path').textContent = status.vaultPath;
     await loadBackups();
     await loadBrowsers();
+    await refreshSync();
     showSettings(true);
     notify('');
     $('close-settings').focus();
@@ -1325,6 +1420,146 @@
       td.append(button);
       tr.append(td);
       rows.append(tr);
+    }
+  }
+
+  // ====================================================== synchronization
+  let sync = { available: false, provider: '', phase: 'idle' };
+  let lastSyncSeq = -1;
+
+  function renderSync() {
+    const connected = sync.provider === 'dropbox';
+    $('open-cloud-row').hidden = !sync.available;
+    $('sync-card').hidden = false;
+    $('sync-connect').hidden = !sync.available || connected || sync.phase === 'connecting';
+    $('sync-now').hidden = !connected;
+    $('sync-disconnect').hidden = !connected;
+    let text;
+    if (!sync.available) text = t('sync.unavailable');
+    else if (sync.phase === 'connecting') text = t('sync.connecting');
+    else if (!connected) text = t('sync.notConnected');
+    else {
+      text = t('sync.connected', { account: sync.account || 'Dropbox' });
+      if (sync.lastSyncAt) text += ' ' + t('sync.last', { when: formatDate(sync.lastSyncAt) });
+      if (!sync.persisted) text += ' ' + t('sync.notPersisted');
+    }
+    if (sync.error) text += ' ' + t('sync.err.' + sync.error);
+    if (sync.error && sync.detail) text += ' (' + sync.detail + ')';
+    $('sync-text').textContent = text;
+    $('sync-text').className = sync.error ? 'error' : '';
+    const indicator = $('sync-indicator');
+    indicator.hidden = !connected && sync.phase !== 'connecting';
+    indicator.textContent = t('sync.state.' + sync.phase);
+    indicator.className = 'link' + (sync.phase === 'error' ? ' error' : '');
+    indicator.title = sync.error ? t('sync.err.' + sync.error) : (sync.lastSyncAt ? t('sync.last', { when: formatDate(sync.lastSyncAt) }) : '');
+  }
+
+  async function refreshSync() {
+    const result = await call('sync_status');
+    if (result.ok) { sync = result; renderSync(); }
+  }
+
+  // Pushed by the app whenever the synchronization state changes.
+  window.pbOnSyncStatus = async (status) => {
+    if (status.seq <= lastSyncSeq) return;
+    lastSyncSeq = status.seq;
+    sync = status;
+    renderSync();
+    const event = status.event || '';
+    const vaultShown = !$('vault').hidden;
+    if (event === 'fetched') {
+      await refreshLocation();
+      authView('unlock', 'unlock-password');
+      show(t('sync.fetched'), 'ok');
+      return;
+    }
+    if (status.error && $('vault').hidden && !$('view-create').hidden) {
+      show(t('sync.err.' + status.error), 'error');
+      return;
+    }
+    if (vaultShown && (event.startsWith('downloaded') || event.startsWith('merged'))) {
+      if ($('edit-form').hidden) {
+        await reload();
+        if (selectedId) await select(selectedId);
+      }
+      const messages = [t(event.startsWith('merged') ? 'sync.event.merged' : 'sync.event.downloaded')];
+      if (event.includes('_password')) messages.push(t('sync.event.password'));
+      if (event.includes('_conflicts')) messages.push(t('sync.event.conflicts'));
+      notify(messages.join(' '), event.includes('_conflicts') ? 'error' : 'ok');
+    } else if (vaultShown && status.error && status.error !== 'offline') {
+      notify(t('sync.err.' + status.error), 'error');
+    }
+  };
+
+  $('sync-connect').addEventListener('click', async () => {
+    const result = await call('sync_connect');
+    if (!result.ok) notify(errorText(result), 'error');
+  });
+  $('sync-now').addEventListener('click', () => call('sync_now'));
+  $('sync-disconnect').addEventListener('click', async () => {
+    if (!confirm(t('sync.confirmDisconnect'))) return;
+    await call('sync_disconnect', confirm(t('sync.confirmDelete')));
+  });
+  $('sync-indicator').addEventListener('click', openSettings);
+  $('open-cloud').addEventListener('click', async () => {
+    const result = await call('sync_open_from_cloud');
+    if (!result.ok) { show(errorText(result), 'error'); return; }
+    show(t('sync.connecting'));
+  });
+
+  // Conflicts of the selected entry: one box per conflicting field.
+  const FIELD_KEYS = { title: 'field.title', username: 'field.username', password: 'field.password', urls: 'field.sites',
+                       application: 'field.application', notes: 'field.notes', tags: 'field.tags', favorite: 'field.favorite' };
+  function conflictValueText(c) {
+    if (c.field === 'favorite') return c.value ? '★' : '☆';
+    if (Array.isArray(c.value)) return c.value.join(', ') || '—';
+    return c.value || '—';
+  }
+  function renderConflicts() {
+    const box = $('d-conflicts');
+    box.replaceChildren();
+    for (const c of current.conflicts || []) {
+      const div = document.createElement('div');
+      div.className = 'conflict';
+      div.setAttribute('role', 'group');
+      const p = document.createElement('p');
+      p.textContent = t('conflict.text', { field: t(FIELD_KEYS[c.field] || c.field) });
+      const value = document.createElement('p');
+      value.className = 'value' + (c.field === 'password' ? ' secret' : '');
+      value.textContent = c.field === 'password' ? '••••••••' : conflictValueText(c);
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+      if (c.field === 'password') {
+        const reveal = document.createElement('button');
+        reveal.type = 'button';
+        reveal.className = 'secondary small';
+        reveal.textContent = t('show');
+        reveal.addEventListener('click', async () => {
+          if (reveal.dataset.shown) { value.textContent = '••••••••'; reveal.dataset.shown = ''; reveal.textContent = t('show'); return; }
+          const r = await call('vault_reveal_conflict', current.id, c.index);
+          if (!r.ok) { notify(errorText(r), 'error'); return; }
+          value.textContent = r.value;
+          reveal.dataset.shown = '1';
+          reveal.textContent = t('hide');
+        });
+        actions.append(reveal);
+      }
+      for (const [choice, key] of [['keep', 'conflict.keep'], ['use', 'conflict.use']]) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = choice === 'use' ? 'small' : 'secondary small';
+        b.textContent = t(key);
+        b.addEventListener('click', async () => {
+          const r = await call('vault_resolve_conflict', current.id, c.index, choice);
+          if (!r.ok) { notify(errorText(r), 'error'); return; }
+          notify(t('conflict.resolved'), 'ok');
+          await reload();
+          await select(current.id);
+        });
+        actions.append(b);
+      }
+      div.append(p, value, actions);
+      box.append(div);
     }
   }
 

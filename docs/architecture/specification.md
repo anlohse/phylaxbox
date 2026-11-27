@@ -1051,7 +1051,7 @@ The following decisions require further evaluation before the specification is f
 | Browser communication | Native Messaging + pairing (ADR 0003)      |
 | Desktop IPC           | Named Pipes / Unix Domain Sockets (ADR 0003) |
 | Cloud authentication  | OAuth 2.0 + PKCE                          |
-| Synchronization       | Three-way merge + revision control        |
+| Synchronization       | Three-way merge + revision control (ADR 0004) |
 | Recovery              | High-entropy recovery key                 |
 | Android core          | Shared C++ library where practical        |
 | Passkeys              | Future release                            |

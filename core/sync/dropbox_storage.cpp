@@ -136,4 +136,32 @@ void dropbox_storage::remove() {
     fail(res);
 }
 
+std::string dropbox_storage::account_name() {
+    http_request req;
+    req.base_url = dropbox::API_BASE;
+    req.path = "/2/users/get_current_account";
+    req.body = "null";
+    req.content_type = "application/json";
+    const http_response res = send(std::move(req));
+    if (res.status != 200) fail(res);
+    try {
+        const auto js = nlohmann::json::parse(res.body);
+        const std::string email = js.value("email", std::string());
+        if (!email.empty()) return email;
+        return js.at("name").value("display_name", std::string());
+    } catch (const nlohmann::json::exception&) {
+        return {};
+    }
+}
+
+void dropbox_storage::revoke() {
+    http_request req;
+    req.base_url = dropbox::API_BASE;
+    req.path = "/2/auth/token/revoke";
+    req.body = "null";
+    req.content_type = "application/json";
+    const http_response res = send(std::move(req));
+    if (res.status != 200 && res.status != 401) fail(res); // 401: already revoked
+}
+
 } // namespace pb::sync

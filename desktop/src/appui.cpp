@@ -8,6 +8,7 @@
 
 #include "app_page.h"
 #include "async_bind.h"
+#include "dropbox_link.h"
 #include "bridge_reply.h"
 #include "browser_origins.h"
 #include "file_dialog.h"
@@ -18,6 +19,10 @@
 #include <chrono>
 #include <future>
 #include <memory>
+
+#ifndef PB_DROPBOX_APP_KEY
+#define PB_DROPBOX_APP_KEY ""
+#endif
 
 #ifndef PB_WEBVIEW_DEVTOOLS
 #define PB_WEBVIEW_DEVTOOLS 0 // developer tools only in Debug builds
@@ -32,7 +37,9 @@ app_ui::app_ui()
       m_browser(m_store, m_bridge, m_pairings, make_browser_hooks(),
                 std::vector<std::string>(std::begin(pb::app::BROWSER_EXTENSION_ORIGINS),
                                          std::end(pb::app::BROWSER_EXTENSION_ORIGINS)),
-                make_browser_ui_hooks()) {
+                make_browser_ui_hooks()),
+      m_sync(m_store, pb::load_or_create_device_id(pb::default_device_id_path()), m_http, PB_DROPBOX_APP_KEY,
+             make_sync_hooks()) {
 	w.set_title("PhylaxBox");
 	w.set_size(1000, 700, WEBVIEW_HINT_NONE);
 
@@ -69,6 +76,13 @@ app_ui::app_ui()
 	expose_call("browsers_list", [this](const std::string& r) { return m_browser.clients(r); });
 	expose_call("browser_revoke", [this](const std::string& r) { return m_browser.revoke(r); });
 	expose_call("browser_pair_answer", [this](const std::string& r) { return m_browser.pair_answer(r); });
+	expose("vault_reveal_conflict", &b::reveal_conflict);
+	expose("vault_resolve_conflict", &b::resolve_conflict);
+	expose_call("sync_status", [this](const std::string& r) { return m_sync.status(r); });
+	expose_call("sync_connect", [this](const std::string& r) { return m_sync.connect(r); });
+	expose_call("sync_open_from_cloud", [this](const std::string& r) { return m_sync.open_from_cloud(r); });
+	expose_call("sync_disconnect", [this](const std::string& r) { return m_sync.disconnect(r); });
+	expose_call("sync_now", [this](const std::string& r) { return m_sync.sync_now(r); });
 
 	w.set_html(std::string(reinterpret_cast<const char*>(pb::app::APP_PAGE_HTML),
 	                       sizeof(pb::app::APP_PAGE_HTML)));
@@ -114,7 +128,11 @@ pb::app::vault_bridge::hooks app_ui::make_hooks() {
 		});
 		return true;
 	};
+	// Called on the worker thread; the sync service only schedules work.
+	h.on_changed = [this] { m_sync.vault_changed(); };
+	h.on_unlocked = [this] { m_sync.vault_unlocked(); };
 	h.on_lock = [this] {
+		m_sync.vault_locked();
 		m_clipboard_timer.cancel();
 		if (!m_closing) w.dispatch([this] { m_clipboard.clear_if_ours(); });
 	};
@@ -132,6 +150,30 @@ pb::app::vault_bridge::hooks app_ui::make_hooks() {
 			if (m_closing) return std::nullopt;
 		}
 		return future.get();
+	};
+	return h;
+}
+
+void app_ui::run_on_worker(const std::function<void()>& job) {
+	// If the worker is already stopping the job is dropped, never run later
+	// (the caller's stack would be gone).
+	auto done = std::make_shared<std::promise<void>>();
+	auto finished = done->get_future();
+	if (!m_worker.post([&job, done] {
+		    job();
+		    done->set_value();
+	    })) {
+		return;
+	}
+	finished.wait();
+}
+
+pb::app::sync_service::hooks app_ui::make_sync_hooks() {
+	pb::app::sync_service::hooks h;
+	h.run_on_worker = [this](const std::function<void()>& job) { run_on_worker(job); };
+	h.open_browser = [](const std::string& url) { return pb::app::open_in_default_browser(url); };
+	h.on_status = [this](const std::string& status) {
+		notify_page("window.pbOnSyncStatus && window.pbOnSyncStatus(" + status + ")");
 	};
 	return h;
 }
@@ -198,6 +240,7 @@ void app_ui::shut_down() {
 	// Browser sessions first: they may be waiting for jobs on the worker,
 	// which keeps running until they are done.
 	m_browser.stop();
+	m_sync.stop();
 	m_worker.stop();
 	m_clipboard_timer.cancel();
 }

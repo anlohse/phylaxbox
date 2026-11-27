@@ -123,6 +123,8 @@ add_library(phylaxbox_desktop_lib STATIC
     src/browser_pairings.cpp
     src/browser_protocol.cpp
     src/browser_service.cpp
+    src/credential_store.cpp
+    src/sync_service.cpp
     src/phylaxboxframework.cpp
     src/httplib_transport.cpp
     src/oauth_loopback.cpp
@@ -146,7 +148,12 @@ target_link_libraries(phylaxbox_desktop_lib PUBLIC
     OpenSSL::Crypto
 )
 if(WIN32)
-    target_link_libraries(phylaxbox_desktop_lib PUBLIC shell32 ole32 comctl32 wtsapi32)
+    target_link_libraries(phylaxbox_desktop_lib PUBLIC shell32 ole32 comctl32 wtsapi32 advapi32)
+else()
+    # Secret Service (GNOME Keyring, KWallet) for cloud tokens.
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(LIBSECRET REQUIRED IMPORTED_TARGET libsecret-1)
+    target_link_libraries(phylaxbox_desktop_lib PUBLIC PkgConfig::LIBSECRET)
 endif()
 
 add_executable(PhylaxBox WIN32 src/desktop_app.cpp)

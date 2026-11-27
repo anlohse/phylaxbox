@@ -21,7 +21,7 @@ namespace {
 const char* const ENTRY_KEYS[] = {"id",    "title",     "username",  "password",
                                   "urls",  "application", "notes",   "tags",
                                   "favorite", "createdAt", "updatedAt", "revision",
-                                  "deviceId"};
+                                  "deviceId", "conflicts"};
 const char* const TOMBSTONE_KEYS[] = {"id", "deletedAt", "revision", "deviceId"};
 const char* const TOP_KEYS[] = {"schema", "entries", "tombstones", "preferences"};
 
@@ -208,6 +208,21 @@ vault_document vault_document::from_json(std::string_view text) {
         e.updated_at = req_string(o, "updatedAt", where);
         e.revision = req_revision(o, where);
         e.device_id = req_string(o, "deviceId", where);
+        if (const auto c = o.find("conflicts"); c != o.end() && !c->is_null()) {
+            if (!c->is_array()) bad(where + ": 'conflicts' must be an array");
+            for (const auto& item : *c) {
+                if (!item.is_object()) bad(where + ": 'conflicts' items must be objects");
+                entry_conflict conflict;
+                const auto& field = req_string(item, "field", where + ".conflicts");
+                conflict.field.assign(field.data(), field.size());
+                const auto v = item.find("value");
+                if (v == item.end()) bad(where + ".conflicts: 'value' is required");
+                conflict.value = *v;
+                conflict.device_id = req_string(item, "deviceId", where + ".conflicts");
+                conflict.detected_at = req_string(item, "detectedAt", where + ".conflicts");
+                e.conflicts.push_back(std::move(conflict));
+            }
+        }
         e.extra = unknown_fields(o, ENTRY_KEYS);
         doc.entries.push_back(std::move(e));
     }
@@ -238,6 +253,53 @@ vault_document vault_document::from_json(std::string_view text) {
     return doc;
 }
 
+secure_json entry_field(const vault_entry& e, std::string_view field) {
+    auto strings = [](const secure_vector<secure_string>& items) {
+        json out = json::array();
+        for (const auto& s : items) out.push_back(s);
+        return out;
+    };
+    if (field == "title") return e.title;
+    if (field == "username") return e.username;
+    if (field == "password") return e.password;
+    if (field == "urls") return strings(e.urls);
+    if (field == "application") return e.application;
+    if (field == "notes") return e.notes;
+    if (field == "tags") return strings(e.tags);
+    if (field == "favorite") return e.favorite;
+    bad("unknown entry field " + std::string(field));
+}
+
+void set_entry_field(vault_entry& e, std::string_view field, const secure_json& value) {
+    const std::string where = "field " + std::string(field);
+    auto text = [&]() -> const secure_string& {
+        if (!value.is_string()) bad(where + " must be a string");
+        return value.get_ref<const secure_string&>();
+    };
+    auto strings = [&]() {
+        if (!value.is_array()) bad(where + " must be an array of strings");
+        secure_vector<secure_string> out;
+        for (const auto& v : value) {
+            if (!v.is_string()) bad(where + " must be an array of strings");
+            out.push_back(v.get_ref<const secure_string&>());
+        }
+        return out;
+    };
+    if (field == "title") e.title = text();
+    else if (field == "username") e.username = text();
+    else if (field == "password") e.password = text();
+    else if (field == "urls") e.urls = strings();
+    else if (field == "application") e.application = text();
+    else if (field == "notes") e.notes = text();
+    else if (field == "tags") e.tags = strings();
+    else if (field == "favorite") {
+        if (!value.is_boolean()) bad(where + " must be a boolean");
+        e.favorite = value.get<bool>();
+    } else {
+        bad("unknown entry field " + std::string(field));
+    }
+}
+
 void vault_document::validate() const {
     if (entries.size() > MAX_ENTRIES || tombstones.size() > MAX_ENTRIES) bad("too many entries");
     std::unordered_set<std::string_view> ids;
@@ -251,6 +313,13 @@ void vault_document::validate() const {
         if (e.revision < 1) bad(where + ": 'revision' must be >= 1");
         if (!is_canonical_uuid(e.device_id)) bad(where + ": 'deviceId' must be a lowercase UUID");
         if (!e.extra.is_object()) bad(where + ": internal extra fields must be an object");
+        if (e.conflicts.size() > vault_entry::MAX_CONFLICTS) bad(where + ": too many conflicts");
+        for (const auto& c : e.conflicts) {
+            vault_entry probe;
+            set_entry_field(probe, c.field, c.value); // known field, right type
+            if (!is_canonical_uuid(c.device_id)) bad(where + ": conflict 'deviceId' must be a lowercase UUID");
+            if (!is_utc_timestamp(c.detected_at)) bad(where + ": conflict 'detectedAt' must be RFC 3339 UTC");
+        }
     }
     for (std::size_t i = 0; i < tombstones.size(); ++i) {
         const auto& t = tombstones[i];
@@ -283,6 +352,16 @@ secure_string vault_document::to_json() const {
                   {"updatedAt", to_secure(e.updated_at)},
                   {"revision", e.revision},
                   {"deviceId", to_secure(e.device_id)}};
+        if (!e.conflicts.empty()) {
+            json conflicts = json::array();
+            for (const auto& c : e.conflicts) {
+                conflicts.push_back({{"field", to_secure(c.field)},
+                                     {"value", c.value},
+                                     {"deviceId", to_secure(c.device_id)},
+                                     {"detectedAt", to_secure(c.detected_at)}});
+            }
+            o["conflicts"] = std::move(conflicts);
+        }
         merge_extra(o, e.extra);
         arr.push_back(std::move(o));
     }

@@ -109,6 +109,29 @@ public:
     // kept next to it as "<file>.damaged-<UTC timestamp>".
     void unlock_from_backup(std::string_view password, const std::filesystem::path& backup);
 
+    // --- synchronization (spec §6.5) ---------------------------------------
+    // The vault file as it is on disk.
+    std::vector<std::uint8_t> file_bytes() const;
+    // Unlocked: decrypts another version of this vault (the cloud copy, the
+    // last synchronized copy) with the key in memory; changes nothing.
+    // Throws integrity_exception / vault_format_exception if `file` is not a
+    // version of this vault.
+    vault_document read_version(byte_view file, std::uint64_t& revision) const;
+    // Unlocked, nothing changed here since the last synchronization: makes
+    // `file` (a newer version of this vault) the local vault as it is,
+    // adopting its key slots (e.g. a master password changed on another
+    // device). The replaced version is backed up.
+    void adopt_version(byte_view file);
+    // Unlocked: replaces the content with a merge result and saves. With
+    // `slots_from`, the key slots of that version are adopted first. The new
+    // file's revision is above `min_revision`. The replaced version is backed up.
+    void apply_merge(vault_document merged, std::optional<std::vector<std::uint8_t>> slots_from,
+                     std::uint64_t min_revision);
+    // Locked, no vault file here yet (a new device): writes `file`, checked
+    // to be a vault, so the user can unlock it with the master password.
+    // Throws pbexception(VAULT_EXISTS) or vault_format_exception.
+    void install_file(byte_view file);
+
     vault_document& document();
     const vault_document& document() const;
     const vault_container& container() const;

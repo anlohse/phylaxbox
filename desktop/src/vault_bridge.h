@@ -35,6 +35,10 @@ public:
         // Shows a native file dialog (the app runs it on the UI thread and
         // waits). Returns the UTF-8 path, or nullopt when cancelled.
         std::function<std::optional<std::string>(const file_dialog_request&)> choose_file;
+        // The vault file changed (an edit was saved): synchronize soon.
+        std::function<void()> on_changed;
+        // The vault was unlocked (or created): synchronize now.
+        std::function<void()> on_unlocked;
     };
 
     enum class lock_event { session_locked, minimized };
@@ -71,6 +75,10 @@ public:
     std::string remove(const std::string& request);   // [id] -> {}
     std::string favorite(const std::string& request); // [id, bool] -> {}
     std::string copy(const std::string& request);     // [id, "username"|"password"] -> {clearsIn}
+    // Synchronization conflicts (spec §6.6): the other value of a field.
+    std::string reveal_conflict(const std::string& request);  // [id, index] -> {value}
+    // [id, index, "keep" | "use"]: keep the current value, or use the other one.
+    std::string resolve_conflict(const std::string& request); // -> {}
 
     // --- settings -------------------------------------------------------
     // [] -> {device: {theme, language, backupRetention}, vault?: {autoLockMinutes,
@@ -107,6 +115,8 @@ public:
 
 private:
     void save_settings();
+    void changed();
+    void unlocked();
 
     vault_store& m_store;
     std::string m_device_id;
