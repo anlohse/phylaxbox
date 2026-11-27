@@ -80,15 +80,18 @@ Tracks implementation against the [specification](docs/architecture/specificatio
 
 - [x] Dropbox OAuth 2 with PKCE and a loopback listener (§6.3) — `266c8c9`
 - [x] Revision-checked uploads; concurrent saves raise a conflict (§6.5 step 9) — `266c8c9`
-- [ ] Move the refresh token to the OS credential store (§6.3); today it is in the encrypted local config
-- [ ] Connect / disconnect Dropbox in the UI; revoke the token on disconnect (§6.3)
-- [ ] Sync orchestrator: detect changes, debounce, offline queue (§6.2, §6.5)
-- [ ] Three-way merge and conflict resolution UI (§6.6)
-- [ ] Refuse or warn on rollbacks using the vault revision (§12.1)
+- [x] Refresh token in the OS credential store: Windows Credential Manager, Secret Service (libsecret) on Linux; in memory for the session when there is none (§6.3) — `38d7200`
+- [x] Connect / disconnect Dropbox in the UI (settings, header indicator); revoke the token on disconnect; open an existing vault from Dropbox on a new computer (§6.3) — `38d7200`
+- [x] Sync orchestrator: after changes (5 s debounce), on unlock, every 5 min; offline retries with backoff; network off the vault thread (§6.2, §6.5, ADR 0004) — `38d7200`
+- [x] Three-way merge with field-level conflicts kept in the entry; conflict resolution in the item view (keep / use the other value) (§6.6, ADR 0004) — `38d7200`
+- [x] Refuse rollbacks using the vault revision; refuse a different vault; master password changes follow the newer copy (§12.1) — `38d7200`
 - [ ] Google Drive (`drive.file` or `appDataFolder`, §6.4)
 - [ ] Register the Dropbox app, set the `DROPBOX_APP_KEY` repository variable, request production status
-- [ ] Open the browser for OAuth on Linux and macOS
-- [ ] Offline and multi-device tests (§15.2)
+  - [x] App registered (App folder; files.content.read/write, account_info.read), key available — 2026-11-27
+  - [ ] Set the repository variable; request production status (Dropbox limits development apps to 500 users)
+- [x] Open the browser for OAuth on Linux (xdg-open) and macOS (open; not tested yet) — `38d7200`
+- [x] Offline and multi-device tests (§15.2): engine scenarios with two devices and a simulated cloud, the sync service against an in-memory Dropbox (OAuth through the real loopback), the WebView test — `38d7200`
+  - [x] Tested against the real Dropbox with the registered app: two computers (connect, open from Dropbox, edits both ways, a password changed on both kept as a conflict, disconnect deleting the copy) — 2026-11-27
 
 ## Phase 5 — Hardening and release
 
