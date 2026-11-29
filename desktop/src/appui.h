@@ -42,7 +42,7 @@ private:
 
 	using bridge_method = std::string (pb::app::vault_bridge::*)(const std::string&);
 	void expose(const std::string& name, bridge_method method);
-	void expose_call(const std::string& name, std::function<std::string(const std::string&)> call);
+	void expose_call(const std::string& name, const std::function<std::string(const std::string&)>& call);
 	pb::app::browser_hooks make_browser_hooks();
 	pb::app::sync_service::hooks make_sync_hooks();
 	void run_on_worker(const std::function<void()>& job); // waits; any thread but the worker

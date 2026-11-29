@@ -23,7 +23,7 @@ std::string load_or_create_device_id(const std::filesystem::path& file) {
     } catch (const ioexception&) {
         // missing or unreadable: create below
     }
-    const std::string id = new_uuid();
+    std::string id = new_uuid();
     file_io::write_file_atomic(file, std::string_view(id + "\n"));
     return id;
 }

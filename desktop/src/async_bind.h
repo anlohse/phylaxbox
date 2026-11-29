@@ -21,10 +21,11 @@ using bridge_call = std::function<std::string(const std::string& request)>;
 // Once `closing` is set, results are dropped instead of touching the window.
 inline void bind_async(webview::webview& w, serial_worker& worker,
                        const std::atomic<bool>& closing, const std::string& name,
-                       bridge_call call) {
-    w.bind(
+                       const bridge_call& call) {
+    // webview keeps the binding (and frees it with the window): not a leak.
+    w.bind( // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks)
         name,
-        [&w, &worker, &closing, call](std::string id, std::string request, void* /*arg*/) {
+        [&w, &worker, &closing, call](const std::string& id, std::string request, void* /*arg*/) {
             worker.post([&w, &closing, call, id, request]() mutable {
                 const std::string reply = call(request);
                 sodium_memzero(request.data(), request.size());

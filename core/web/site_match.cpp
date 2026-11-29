@@ -98,7 +98,7 @@ struct suffix_rules {
             if (rule.rfind("*.", 0) == 0) {
                 target = &wildcard;
                 rule.remove_prefix(2);
-            } else if (rule.rfind("!", 0) == 0) {
+            } else if (rule.rfind('!', 0) == 0) {
                 target = &exception;
                 rule.remove_prefix(1);
             }

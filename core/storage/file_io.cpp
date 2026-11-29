@@ -111,14 +111,14 @@ fs::path default_data_dir() {
         return fs::path(local) / L"PhylaxBox";
     }
 #elif defined(__APPLE__)
-    if (const char* home = std::getenv("HOME"); home && *home) {
+    if (const char* home = std::getenv("HOME"); home && *home) { // NOLINT(concurrency-mt-unsafe): never setenv
         return fs::path(home) / "Library" / "Application Support" / "PhylaxBox";
     }
 #else
-    if (const char* xdg = std::getenv("XDG_DATA_HOME"); xdg && *xdg) {
+    if (const char* xdg = std::getenv("XDG_DATA_HOME"); xdg && *xdg) { // NOLINT(concurrency-mt-unsafe): never setenv
         return fs::path(xdg) / "phylaxbox";
     }
-    if (const char* home = std::getenv("HOME"); home && *home) {
+    if (const char* home = std::getenv("HOME"); home && *home) { // NOLINT(concurrency-mt-unsafe): never setenv
         return fs::path(home) / ".local" / "share" / "phylaxbox";
     }
 #endif

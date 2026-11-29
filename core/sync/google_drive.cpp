@@ -274,7 +274,7 @@ std::string drive_storage::upload(byte_view data, const std::string& base_rev) {
     const auto file = find_file();
     if (!file) throw sync_conflict_exception("the vault was removed from Google Drive");
     if (head_revision(file->id) != base_rev) throw sync_conflict_exception("the Google Drive copy changed");
-    const std::string head = put_content(file->id, data);
+    std::string head = put_content(file->id, data);
 
     // Check the history: was there another upload between our check and ours?
     const auto history = revisions(file->id);

@@ -146,7 +146,7 @@ std::string dropbox_storage::account_name() {
     if (res.status != 200) fail(res);
     try {
         const auto js = nlohmann::json::parse(res.body);
-        const std::string email = js.value("email", std::string());
+        std::string email = js.value("email", std::string());
         if (!email.empty()) return email;
         return js.at("name").value("display_name", std::string());
     } catch (const nlohmann::json::exception&) {

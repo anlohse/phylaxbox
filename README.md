@@ -36,7 +36,9 @@ Site matching uses the [Public Suffix List](https://publicsuffix.org/) (MPL 2.0)
 
 * Windows: Visual Studio 2022 (MSVC v143) and CMake ≥ 3.25
 * Linux: GCC ≥ 11, CMake ≥ 3.25, Ninja, `pkg-config autoconf autoconf-archive automake libtool`,
-  and for the desktop app `libgtk-3-dev libwebkit2gtk-4.1-dev libsecret-1-dev`
+  and for the desktop app `libgtk-3-dev libwebkit2gtk-4.1-dev libsecret-1-dev libssl-dev`
+  (OpenSSL comes from the system on Linux, so it gets the distribution's security updates).
+  Packages are built on Ubuntu 22.04 and run on Ubuntu 22.04+ and Debian 12+.
 * [vcpkg](https://github.com/microsoft/vcpkg) cloned somewhere, with `VCPKG_ROOT` pointing to it.
   Dependencies are declared in [`vcpkg.json`](vcpkg.json) (manifest mode) and pinned by `builtin-baseline`;
   they are built automatically on the first configure.
@@ -68,9 +70,12 @@ is also installed.
 
 ## Continuous integration and releases
 
-* **Every branch push and pull request** ([ci.yml](.github/workflows/ci.yml)) runs the unit
-  tests on Linux and Windows and checks the vault test vectors with the independent JS
-  implementation.
+* **Every branch push and pull request** ([ci.yml](.github/workflows/ci.yml)) builds everything
+  on Linux (Ubuntu 22.04) and Windows and runs all the tests, including the end-to-end test of
+  the real page in the real webview (WebKitGTK under Xvfb, WebView2), clang-tidy
+  ([`.clang-tidy`](.clang-tidy), `tools/clang-tidy.sh build/linux`), the vault test vectors
+  with the independent JS implementation, and the browser extension's tests and packages.
+  Dependabot proposes updates of the Actions and npm packages weekly.
 * **Pushing a tag `vMAJOR.MINOR.PATCH[-suffix]`** ([release.yml](.github/workflows/release.yml))
   runs the tests, then builds and attaches to a GitHub release:
   * `PhylaxBox-<version>-windows-x64.exe` (NSIS installer) and `.zip` (portable)
@@ -153,3 +158,8 @@ To regenerate after a deliberate format change:
 ```sh
 build/windows/tests/Release/phylaxbox_core_tests --gtest_also_run_disabled_tests --gtest_filter=*GenerateVectors*
 ```
+
+## License
+
+PhylaxBox is free software, licensed under the [GNU General Public License v3.0 or later](LICENSE).
+Third-party components and their licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

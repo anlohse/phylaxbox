@@ -1,10 +1,20 @@
 PhylaxBox
-
-PhylaxBox is pre-release software, provided "as is", without warranty of any
-kind. Keep independent backups of your vault and of your recovery key.
-
-Losing the master password without a valid recovery key means permanent loss
-of access to the vault: there is no server that can reset it.
-
-The project license has not been published yet.
+Copyright (C) The PhylaxBox authors
 https://github.com/anlohse/phylaxbox
+
+PhylaxBox is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. The full text is in the LICENSE file installed with the program and
+at https://www.gnu.org/licenses/gpl-3.0.html
+
+PhylaxBox is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+Keep independent backups of your vault and of your recovery key. Losing the
+master password without a valid recovery key means permanent loss of access to
+the vault: there is no server that can reset it.
+
+Third-party components and their licenses are listed in THIRD_PARTY_NOTICES.md,
+installed next to LICENSE.

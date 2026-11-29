@@ -22,7 +22,8 @@ namespace pb {
 
 // A field changed on two devices before they synchronized (spec §6.6): the
 // entry keeps one value, this records the other until the user chooses.
-struct entry_conflict {
+// (Copying secure_json may throw std::bad_alloc like any allocation.)
+struct entry_conflict { // NOLINT(bugprone-exception-escape)
     // "title" | "username" | "password" | "urls" | "application" | "notes" |
     // "tags" | "favorite"
     std::string field;

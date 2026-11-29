@@ -177,7 +177,7 @@ std::optional<std::string> relay::connect() {
     return std::nullopt;
 }
 
-void relay::read_replies(std::shared_ptr<ipc::connection> conn) {
+void relay::read_replies(const std::shared_ptr<ipc::connection>& conn) {
     while (auto answer = conn->read()) {
         if (const auto id = id_of(*answer)) {
             std::lock_guard<std::mutex> lock(m_mutex);

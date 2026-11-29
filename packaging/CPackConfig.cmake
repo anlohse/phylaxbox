@@ -12,7 +12,8 @@ set(CPACK_PACKAGE_VERSION_MAJOR "${PROJECT_VERSION_MAJOR}")
 set(CPACK_PACKAGE_VERSION_MINOR "${PROJECT_VERSION_MINOR}")
 set(CPACK_PACKAGE_VERSION_PATCH "${PROJECT_VERSION_PATCH}")
 set(CPACK_PACKAGE_INSTALL_DIRECTORY "PhylaxBox")
-# Shown by installers. Replace with the project LICENSE once one is chosen.
+# Shown by the installers: GPL-3.0-or-later notice and warranty disclaimer
+# (the full LICENSE and THIRD_PARTY_NOTICES.md are installed in doc/).
 set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_LIST_DIR}/installer-notice.txt")
 set(CPACK_STRIP_FILES ON)
 # Monolithic packages: only the desktop app and native host have install

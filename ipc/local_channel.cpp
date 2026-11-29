@@ -396,6 +396,7 @@ struct connection::impl {
 };
 
 std::string default_endpoint() {
+    // NOLINTNEXTLINE(concurrency-mt-unsafe): PhylaxBox never calls setenv
     if (const char* runtime = std::getenv("XDG_RUNTIME_DIR"); runtime && *runtime && private_directory(runtime)) {
         return std::string(runtime) + "/phylaxbox-browser.sock";
     }

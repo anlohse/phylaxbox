@@ -89,5 +89,15 @@ if(PB_BUILD_TESTS)
     add_subdirectory(tests)
 endif()
 
+# License and third-party notices go with the programs.
+if(PB_BUILD_DESKTOP OR PB_BUILD_NATIVE_HOST)
+    if(WIN32)
+        set(PB_DOC_DIR doc)
+    else()
+        set(PB_DOC_DIR share/doc/phylaxbox) # Debian layout
+    endif()
+    install(FILES LICENSE THIRD_PARTY_NOTICES.md DESTINATION ${PB_DOC_DIR} COMPONENT desktop)
+endif()
+
 # Installers (cpack): NSIS + ZIP on Windows, DEB + TGZ on Linux.
 include(packaging/CPackConfig.cmake)

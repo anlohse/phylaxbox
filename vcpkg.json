@@ -10,14 +10,20 @@
   ],
   "features": {
     "desktop": {
-      "description": "Desktop application (webview UI, TLS transport)",
+      "description": "Desktop application (webview UI, TLS transport). On Linux, OpenSSL comes from the system (security updates through the distribution).",
       "dependencies": [
-        "openssl",
+        {
+          "name": "openssl",
+          "platform": "!linux"
+        },
         {
           "name": "cpp-httplib",
           "default-features": false,
           "features": [
-            "openssl"
+            {
+              "name": "openssl",
+              "platform": "!linux"
+            }
           ]
         }
       ]

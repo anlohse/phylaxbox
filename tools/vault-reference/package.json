@@ -2,6 +2,7 @@
   "name": "phylaxbox-vault-reference",
   "version": "0.1.0",
   "private": true,
+  "license": "GPL-3.0-or-later",
   "description": "Independent JS implementation of the PhylaxBox container v1 (docs/vault-format/README.md), checked against the published test vectors.",
   "type": "module",
   "scripts": {

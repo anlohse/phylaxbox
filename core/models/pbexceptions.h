@@ -1,5 +1,5 @@
-#ifndef _PB_EXCEPTIONS_H_
-#define _PB_EXCEPTIONS_H_
+#ifndef PB_EXCEPTIONS_H_
+#define PB_EXCEPTIONS_H_
 
 #include <stdexcept>
 #include <string>
@@ -165,4 +165,4 @@ public:
             : pbexception(ErrorCodes::CRYPTO_FAILURE, detail) {}
 };
 
-#endif // _PB_EXCEPTIONS_H_
+#endif // PB_EXCEPTIONS_H_

@@ -1,7 +1,9 @@
 include(GNUInstallDirs)
 
 # PhylaxBox Desktop: webview UI, TLS transport, OAuth loopback, OS integration.
-find_package(OpenSSL REQUIRED)
+# OpenSSL: from vcpkg (static) on Windows, the system's on Linux, so that the
+# distribution's security updates apply (libssl-dev to build).
+find_package(OpenSSL 3.0 REQUIRED)
 find_package(httplib CONFIG REQUIRED)
 
 include(FetchContent)
@@ -137,6 +139,7 @@ add_library(phylaxbox_desktop_lib STATIC
 )
 target_include_directories(phylaxbox_desktop_lib PUBLIC src ${PB_GENERATED_DIR})
 target_compile_definitions(phylaxbox_desktop_lib PUBLIC
+    CPPHTTPLIB_OPENSSL_SUPPORT # HTTPS (vcpkg's httplib only adds it with its own OpenSSL)
     PB_DROPBOX_APP_KEY="${PB_DROPBOX_APP_KEY}"
     PB_GOOGLE_CLIENT_ID="${PB_GOOGLE_CLIENT_ID}"
     PB_GOOGLE_CLIENT_SECRET="${PB_GOOGLE_CLIENT_SECRET}"

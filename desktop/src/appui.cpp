@@ -238,8 +238,8 @@ void app_ui::expose(const std::string& name, bridge_method method) {
 	                    [this, method](const std::string& request) { return (m_bridge.*method)(request); });
 }
 
-void app_ui::expose_call(const std::string& name, std::function<std::string(const std::string&)> call) {
-	pb::app::bind_async(w, m_worker, m_closing, name, std::move(call));
+void app_ui::expose_call(const std::string& name, const std::function<std::string(const std::string&)>& call) {
+	pb::app::bind_async(w, m_worker, m_closing, name, call);
 }
 
 void app_ui::shut_down() {

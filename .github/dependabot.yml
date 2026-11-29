@@ -1,0 +1,23 @@
+# Dependency monitoring (spec §14.4): weekly update pull requests for the
+# GitHub Actions used by the workflows and the npm packages of the tools.
+# C++ dependencies come from vcpkg, pinned by vcpkg.json's builtin-baseline,
+# which Dependabot does not track: bump the baseline by hand.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/setup-msvc
+      - /.github/actions/setup-vcpkg
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: npm
+    directories:
+      - /tools/vault-reference
+      - /browser-extension
+    schedule:
+      interval: weekly

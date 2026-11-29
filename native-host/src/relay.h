@@ -53,7 +53,7 @@ private:
     // Connects and says hello. On failure returns the error code to report.
     std::optional<std::string> connect();
     void disconnect();
-    void read_replies(std::shared_ptr<ipc::connection> conn);
+    void read_replies(const std::shared_ptr<ipc::connection>& conn);
 
     std::string m_origin;
     std::string m_endpoint;

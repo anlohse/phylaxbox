@@ -3,6 +3,8 @@
 #include "vault/vault_file.h"
 
 #include <gtest/gtest.h>
+
+#include <algorithm>
 #include <nlohmann/json.hpp>
 
 #include <cstring>
@@ -231,7 +233,7 @@ TEST(VaultFile, MalformedHeadersAreRejectedBeforeKdf) {
 
     // 4 GiB of Argon2 memory requested by a hostile file: must not be attempted.
     auto huge_mem = good;
-    for (int i = 0; i < 4; ++i) huge_mem[FIXED + S_MEM + i] = 0xFF;
+    std::fill_n(huge_mem.begin() + FIXED + S_MEM, 4, std::uint8_t{0xFF});
     expect_format(huge_mem);
 
     auto huge_ops = good;

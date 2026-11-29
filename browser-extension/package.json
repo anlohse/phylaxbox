@@ -2,6 +2,7 @@
   "name": "phylaxbox-browser-extension",
   "version": "0.0.0",
   "private": true,
+  "license": "GPL-3.0-or-later",
   "description": "PhylaxBox browser extension (Chrome/Edge and Firefox, Manifest V3)",
   "type": "module",
   "engines": { "node": ">=22" },

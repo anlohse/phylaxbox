@@ -1,0 +1,28 @@
+# Static analysis of PhylaxBox's own sources (tools/clang-tidy.sh, run in CI).
+# Every enabled check fails the build. Disabled as noise for this code base:
+#   bugprone-easily-swappable-parameters, -narrowing-conversions,
+#   -implicit-widening-of-multiplication-result: style, many false alarms;
+#   bugprone-unchecked-optional-access: vault_store guards every access with
+#   require_unlocked(), which the analysis does not follow.
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-unchecked-optional-access,
+  clang-analyzer-*,
+  concurrency-mt-unsafe,
+  performance-*,
+  misc-redundant-expression,
+  misc-misleading-identifier,
+  misc-misleading-bidirectional,
+  misc-definitions-in-headers,
+  cert-err58-cpp,
+  cert-oop54-cpp,
+  cert-dcl58-cpp,
+  cert-msc50-cpp,
+  cert-msc51-cpp
+WarningsAsErrors: '*'
+HeaderFilterRegex: '(core|ipc|desktop/src|native-host/src)/[^/]*/?[^/]*\.h$'
+FormatStyle: none
