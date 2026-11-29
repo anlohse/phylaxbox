@@ -123,7 +123,7 @@ Tracks implementation against the [specification](docs/architecture/specificatio
 ## Housekeeping
 
 - [ ] Remove the unused `phylaxboxframework` stub (`desktop/src`)
-- [ ] Remove the Parcel placeholder in `desktop/frontend` (`index.html`, `js/`, `package.json`) or turn it into the real frontend build
+- [x] Remove the Parcel placeholder in `desktop/frontend` (`index.html`, `js/`, `package.json`, `style.css`); the UI is `app.html`, embedded in the binary — `b899d87`
 - [x] Replace the native host "Hello World" when the IPC protocol exists — `12524e1`
 - [ ] Silence the unused `argc`/`argv` warnings in `desktop_app.cpp` (the native host uses them now)
 
