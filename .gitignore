@@ -19,8 +19,6 @@ vcpkg_installed/
 
 # JS tooling
 node_modules/
-.parcel-cache/
-desktop/frontend/dist/
 browser-extension/dist/
 
 # Runtime data — never commit vaults or local config
