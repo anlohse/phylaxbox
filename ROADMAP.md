@@ -87,7 +87,7 @@ Tracks implementation against the [specification](docs/architecture/specificatio
 - [x] Refuse rollbacks using the vault revision; refuse a different vault; master password changes follow the newer copy (§12.1) — `38d7200`
 - [x] Google Drive: `drive.file` scope, vault in a visible "PhylaxBox" folder; head revision checked before and history verified after each upload (no conditional upload in Drive v3); disconnect does not revoke the other computers (ADR 0005, §6.4) — `bc3e9f1`
   - [x] Tested against the real Google Drive with two computers — 2026-11-27
-  - [ ] Set the `GOOGLE_CLIENT_ID` variable and the `GOOGLE_CLIENT_SECRET` secret in the repository
+  - [x] `GOOGLE_CLIENT_ID` variable and `GOOGLE_CLIENT_SECRET` secret set in the repository — 2026-11-27
   - [ ] Publish the OAuth consent screen (in "Testing", refresh tokens expire after 7 days)
 - [ ] Register the Dropbox app, set the `DROPBOX_APP_KEY` repository variable, request production status
   - [x] App registered (App folder; files.content.read/write, account_info.read), key available — 2026-11-27
@@ -102,14 +102,14 @@ Tracks implementation against the [specification](docs/architecture/specificatio
 - [x] CI on every push: unit tests on Linux and Windows, format vectors — `c2df708`, `09a2230`
 - [x] Tag-driven releases: NSIS + ZIP, DEB + TGZ, extension zips, `SHA256SUMS` — `c2df708`, `d0b3e62`
 - [x] Release v0.1.0 — `80d3a0e`
-- [ ] Choose and add the project LICENSE (installers show a placeholder notice)
+- [x] Project license: GPL-3.0-or-later (`LICENSE`), third-party notices (`THIRD_PARTY_NOTICES.md`), both installed with the programs; the installers show the license notice — `247ecc4`
 - [ ] Sign the Windows installer and executables (SmartScreen)
-- [ ] Run desktop tests in CI, including the WebView end-to-end test under a virtual display
-- [ ] Static analysis (clang-tidy) and dependency monitoring (Dependabot for Actions and npm) (§14.4)
+- [x] Run desktop tests in CI, including the WebView end-to-end test (WebKitGTK under Xvfb on Ubuntu 22.04, WebView2 on Windows) — `247ecc4`
+- [x] Static analysis (clang-tidy, `.clang-tidy`, findings fail CI) and dependency monitoring (Dependabot for Actions and npm; vcpkg baseline bumped by hand) (§14.4) — `247ecc4`
 - [ ] Threat model in `docs/security/` (§12.1)
 - [ ] Security review before a public 1.0 (§16 Phase 5)
 - [ ] User documentation, privacy policy (stores and OAuth consent screens)
-- [ ] Decide the minimum Linux target: the `.deb` is built on Ubuntu 24.04 (glibc ≥ 2.34); consider system OpenSSL for security updates
+- [x] Minimum Linux target: packages built on Ubuntu 22.04, for Ubuntu 22.04+ and Debian 12+ (glibc ≥ 2.34); OpenSSL from the system, so it gets the distribution's security updates — `247ecc4`
 - [ ] Record the remaining open decisions of §17 as ADRs
 
 ## Phase 6 — Mobile and advanced features
